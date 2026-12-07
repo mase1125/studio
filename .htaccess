@@ -1,0 +1,8 @@
+# .htaccess - 根目錄
+# 將所有請求重定向到 public 目錄
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^$ public/ [L]
+    RewriteRule (.*) public/$1 [L]
+</IfModule>

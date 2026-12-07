@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <!-- ========== Meta Tags ========== -->
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="author" content="Studio One">
+    <meta name="description" content="Studio One 一號工作室 - 專為社團學校提供專業攝影服務">
+    <title>Studio One 一號工作室</title>
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="assets/images/faveicon.png">
+    <!-- CSS -->
+    <link rel="stylesheet" href="assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="assets/css/all.min.css">
+    <link rel="stylesheet" href="assets/css/animate.css">
+    <link rel="stylesheet" href="assets/css/icomoon.css">
+    <link rel="stylesheet" href="assets/css/magnific-popup.css">
+    <link rel="stylesheet" href="assets/css/meanmenu.css">
+    <link rel="stylesheet" href="assets/css/swiper-bundle.min.css">
+    <link rel="stylesheet" href="assets/css/nice-select.css">
+    <link rel="stylesheet" href="assets/css/main.css">
+    <style>
+        /* 自訂圖標顏色與大小，保留原有樣式 */
+        .webfont-icon {
+            font-size: 40px;
+            color: #ff6b6b;
+            line-height: 1;
+        }
+        .webfont-icon-sm {
+            font-size: 36px;
+            color: #fff;
+        }
+        .webfont-icon-md {
+            font-size: 48px;
+            color: #ff6b6b;
+        }
+        .webfont-icon-white {
+            color: #fff;
+        }
+        /* 維持原有圓形背景樣式 */
+        .iconbg-v2 .webfont-icon-sm,
+        .iconbg-v3 .webfont-icon-sm,
+        .iconbg-v4 .webfont-icon-sm,
+        .iconbg-v5 .webfont-icon-sm {
+            color: #fff;
+        }
+        .program-item .icons {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .academy-box i {
+            display: block;
+            margin: 0 auto 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Preloader Start -->
+    <div id="preloader" class="preloader">
+        <span></span>
+        <span></span>
+    </div>
+
+    <!-- Offcanvas Area Start -->
+    <div class="fix-area">
+        <div class="offcanvas__info">
+            <div class="offcanvas__wrapper">
+                <div class="offcanvas__content">
+                    <div class="offcanvas__top mb-4 d-flex justify-content-between align-items-center">
+                        <div class="offcanvas__logo">
+                            <a href="index.html">
+                                <img src="assets/images/logo.png" alt="Studio One Logo">
+                            </a>
+                        </div>
+                        <div class="offcanvas__close">
+                            <button><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                    <div class="mobile-menu fix mb-3"></div>
+                    <div class="offcanvas__contact">
+                        <h4>聯絡資訊</h4>
+                        <ul>
+                            <li class="d-flex align-items-center">
+                                <div class="offcanvas__contact-icon"><i class="fal fa-map-marker-alt"></i></div>
+                                <div class="offcanvas__contact-text"><a target="_blank" href="#">九龍旺角彌敦道123號</a></div>
+                            </li>
+                            <li class="d-flex align-items-center">
+                                <div class="offcanvas__contact-icon mr-15"><i class="fal fa-envelope"></i></div>
+                                <div class="offcanvas__contact-text"><a href="mailto:info@studioone.hk">info@studioone.hk</a></div>
+                            </li>
+                            <li class="d-flex align-items-center">
+                                <div class="offcanvas__contact-icon mr-15"><i class="fal fa-clock"></i></div>
+                                <div class="offcanvas__contact-text"><a target="_blank" href="#">週一至週六 10am - 7pm</a></div>
+                            </li>
+                            <li class="d-flex align-items-center">
+                                <div class="offcanvas__contact-icon mr-15"><i class="far fa-phone"></i></div>
+                                <div class="offcanvas__contact-text"><a href="tel:+85223850533">2385 0522 / 2385 0533</a></div>
+                            </li>
+                        </ul>
+                        <div class="header-button mt-4">
+                            <a href="contact.html" class="theme-btn p2-bg text-center">
+                                <span>立即查詢 <span class="ani-arrow"><i class="fa-solid fa-arrow-right-long"></i></span></span>
+                            </a>
+                        </div>
+                        <div class="social-icon d-flex align-items-center">
+                            <a href="#"><i class="fab fa-facebook-f"></i></a>
+                            <a href="#"><i class="fab fa-twitter"></i></a>
+                            <a href="#"><i class="fab fa-youtube"></i></a>
+                            <a href="#"><i class="fab fa-linkedin-in"></i></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="offcanvas__overlay"></div>
+
+    <!-- Header Top Section -->
+    <div class="header-top-section d-lg-block d-none">
+        <div class="container">
+            <div class="header-top-wrapper">
+                <ul class="contact-list">
+                    <li><i class="fal fa-phone-alt"></i> (852) 2385 0522</li>
+                    <li><i class="far fa-envelope"></i> <a href="mailto:info@studioone.hk" class="link">info@studioone.hk</a></li>
+                    <li><i class="fa-solid fa-location-dot"></i> <a href="#" class="link">九龍旺角彌敦道123號</a></li>
+                </ul>
+                <div class="social-wrapper d-flex align-items-center">
+                    <a href="#" class="white"><i class="fab fa-facebook-f"></i></a>
+                    <a href="#" class="white"><i class="fab fa-instagram"></i></a>
+                    <a href="#" class="white"><i class="fab fa-youtube"></i></a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header Section -->
+    <header id="header-sticky" class="header-1 white-bg">
+        <div class="container">
+            <div class="mega-menu-wrapper">
+                <div class="header-main style-2">
+                    <div class="header-left">
+                        <div class="logo">
+                            <a href="index.html" class="header-logo">
+                                <img src="assets/images/logo.png" alt="Studio One">
+                            </a>
+                        </div>
+                    </div>
+                    <div class="header-right d-flex justify-content-end align-items-center">
+                        <div class="mean__menu-wrapper">
+                            <div class="main-menu">
+                                <nav id="mobile-menu">
+                                    <ul>
+                                        <li class="active"><a href="index.html">主頁</a></li>
+                                        <li><a href="about.html">關於我們</a></li>
+                                        <li>
+                                            <a href="service.html">服務 <i class="fas fa-angle-down"></i></a>
+                                            <ul class="submenu">
+                                                <li><a href="service.html">團體及畢業照</a></li>
+                                                <li><a href="service-details.html">個人及證件相</a></li>
+                                                <li><a href="service-details.html">典禮拍攝及錄影</a></li>
+                                                <li><a href="service-details.html">幼稚園學士相</a></li>
+                                                <li><a href="service-details.html">智能拍卡學生證</a></li>
+                                            </ul>
+                                        </li>
+                                        <li><a href="portfolio.html">作品樣本</a></li>
+                                        <li><a href="blog.html">最新消息</a></li>
+                                        <li><a href="contact.html">聯絡我們</a></li>
+                                    </ul>
+                                </nav>
+                            </div>
+                        </div>
+                        <a href="#0" class="search-trigger search-icon"><i class="fa-solid fa-magnifying-glass"></i></a>
+                        <div class="header-button d-sm-block d-none">
+                            <a href="contact.html" class="theme-btn p5-bg"><span>預約拍攝 <i class="fa-solid fa-arrow-right-long"></i></span></a>
+                        </div>
+                        <div class="header__hamburger d-xl-none my-auto">
+                            <div class="sidebar__toggle"><i class="fas fa-bars"></i></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Search Area -->
+    <div class="search-wrap">
+        <div class="search-inner">
+            <i class="fas fa-times search-close" id="search-close"></i>
+            <div class="search-cell">
+                <form method="get">
+                    <div class="search-field-holder">
+                        <input type="search" class="main-search-input" placeholder="搜尋...">
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hero Section -->
+    <section class="banner-section banner-1 overflow-hidden">
+        <div class="container">
+            <div class="banner-wrapperv1 position-relative">
+                <div class="row justify-content-lg-between justify-content-center">
+                    <div class="col-lg-3 col-md-4 col-sm-5 order-lg-0 order-1">
+                        <div class="banner-shape-thumb1">
+                            <img src="assets/images/banner1.jpg" alt="攝影裝飾">
+                        </div>
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="banner-v1-content text-center">
+                            <h1 class="wow fadeInDown" data-wow-delay=".6s"> 
+                                <span class="title-explore position-relative wow fadeInRight d-inline-block" data-wow-delay=".4s">
+                                    <img src="assets/images/text-layer.png" alt="layer" class="text-layer">
+                                    一號工作室 
+                                </span><br>
+                                Studio One<br>
+                                <span class="text-sount">二十多年專業攝影經驗</span>
+                            </h1>
+                            <p class="wow fadeInUp" data-wow-delay=".5s">
+                                專為社團學校提供拍攝服務 · 用心捕捉每個珍貴時刻
+                            </p>
+                            <a href="contact.html" class="theme-btn p4-bg"><span>了解服務</span></a>
+                        </div>
+                    </div>
+                    <div class="col-lg-3 col-md-4 col-sm-5">
+                        <div class="banner-shape-thumb2">
+                            <img src="assets/images/service2.jpg" alt="攝影裝飾">
+                        </div>
+                    </div>
+					
+					
+                </div>
+            </div>
+			<div class="banner-3">
+                <img src="assets/images/banner-3.png" alt="banner-3">
+            </div>
+        </div>
+        <img src="assets/images/left-ring.png" alt="" class="left-ring">
+        <img src="assets/images/right-ring.png" alt="" class="right-ring">
+        <img src="assets/images/upen-element.png" alt="" class="global-upen">
+    </section>
+
+    <!-- 數字統計 (改用 Webfont) -->
+    <section class="talk-counter space-top overflow-hidden">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-6 col-md-8">
+                    <div class="talk-content">
+                        <div class="section-title mb-60">
+                            <span class="sub-title wow fadeInUp p2-clr">我們的承諾</span>
+                            <h3 class="m-title wow fadeInUp black" data-wow-delay=".3s">用心拍攝 · 留住感動</h3>
+                            <p class="wow fadeInUp" data-wow-delay=".4s">
+                                一號工作室擁有超過二十年專業攝影經驗，從團體照、畢業照到證件相、典禮錄影，我們以細緻的服務和頂尖器材，為您呈現最完美的影像。
+                            </p>
+                            <a href="about.html" class="theme-btn gra-border2"><span class="black fw-medium">更多關於我們</span></a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 col-sm-6 wow fadeInUp" data-wow-delay=".3s">
+                    <div class="counter-inner">
+                        <div class="counter-talk-items gra-border round10 mb-30">
+                            <div class="icon iconbg-v2"><i class="fas fa-calendar-check webfont-icon-sm"></i></div>
+                            <div class="content"><h3><span class="count">20</span>+</h3><p>年經驗</p></div>
+                        </div>
+                        <div class="counter-talk-items gra-border round10">
+                            <div class="icon iconbg-v4"><i class="fas fa-school webfont-icon-sm"></i></div>
+                            <div class="content"><h3><span class="count">100</span>+</h3><p>學校合作</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 col-sm-6 wow fadeInUp" data-wow-delay=".5s">
+                    <div class="counter-inner">
+                        <div class="counter-talk-items gra-border round10 mb-30">
+                            <div class="icon iconbg-v3"><i class="fas fa-image webfont-icon-sm"></i></div>
+                            <div class="content"><h3><span class="count">100</span>K+</h3><p>拍攝作品</p></div>
+                        </div>
+                        <div class="counter-talk-items gra-border round10">
+                            <div class="icon iconbg-v5"><i class="fas fa-smile webfont-icon-sm"></i></div>
+                            <div class="content"><h3><span class="count">95</span>%</h3><p>客戶滿意度</p></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About 改用 Webfont -->
+    <section class="about-sectionv1 space-top overflow-hidden space-bottom">
+        <div class="container">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-6 col-md-6 col-sm-6">
+                    <div class="about-one-thumbs">
+                        <div class="thumbs position-relative wow fadeInUp" data-wow-delay="1200">
+                            <img src="assets/images/about-1.png" alt="攝影團隊" class="round10 main-img">
+                        </div>
+                        <div class="about-one-grow">
+                            <div class="academy-box text-center mb-30 wow fadeInUp" data-wow-delay="1400">
+                                <i class="fas fa-camera-retro webfont-icon-md"></i>
+                                <h4 class="black">Studio One</h4>
+                                <p class="pra">專業攝影團隊</p>
+                            </div>
+                            <div class="academy-box2 gra-border round10 wow fadeInUp" data-wow-delay="1600">
+                                <div class="content"><h3><span class="count">20</span>+</h3><p>年經驗 · 信心保證</p></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-5 col-md-6 col-sm-6">
+                    <div class="about-contentv1 ps-xxl-5">
+                        <div class="section-title mb-60">
+                            <span class="sub-title wow fadeInUp p5-clr">關於我們</span>
+                            <h3 class="m-title wow fadeInUp black mb-sm-3 mb-2" data-wow-delay=".3s">用心・專業・貼心</h3>
+                            <p class="mb-24 wow fadeInUp" data-wow-delay=".4s">
+                                創辦人 Ken Lui 擁有二十多年團體照及學士照拍攝經驗，曾於多間知名攝影室任職主攝影師。我們的團隊經驗豐富、禮貌親切，致力為學校及社團提供高質素拍攝服務。
+                            </p>
+                            <a href="about.html" class="theme-btn gra-border2"><span class="black fw-medium">了解更多</span></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 服務項目 (改用 Webfont) -->
+    <section class="program-sectionv1 overflow-hidden space-bottom position-relative">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-lg-6">
+                    <div class="section-title text-center mb-60">
+                        <span class="sub-title wow fadeInUp p4-clr">服務範圍</span>
+                        <h3 class="m-title wow fadeInUp black" data-wow-delay=".3s">專業攝影 · 一站式方案</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="row align-items-center g-4">
+                <div class="col-lg-6 col-md-6 col-sm-6 wow fadeInUp" data-wow-delay=".3s">
+                    <div class="program-item gra-border">
+                        <div class="icons gra-border round10 d-center"><i class="fas fa-users webfont-icon"></i></div>
+                        <div class="content">
+                            <h4><a href="service-details.html">團體及畢業照</a></h4>
+                            <p>專業拍攝畢業班、社團大合照，提供多種背景及學士袍設計，捕捉珍貴回憶。</p>
+                            <a href="service-details.html" class="readmore d-flex align-items-center gap-2">了解詳情 <span class="arrows mt-1"><i class="fa-solid fa-arrow-right"></i></span></a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6 col-md-6 col-sm-6 wow fadeInUp" data-wow-delay=".4s">
+                    <div class="program-item gra-border">
+                        <div class="icons gra-border round10 d-center"><i class="fas fa-id-card webfont-icon"></i></div>
+                        <div class="content">
+                            <h4><a href="service-details.html">個人及證件相</a></h4>
+                            <p>學生證、護照、求職證件相，即影即印，符合各大機構規格。</p>
+                            <a href="service-details.html" class="readmore d-flex align-items-center gap-2">了解詳情 <span class="arrows mt-1"><i class="fa-solid fa-arrow-right"></i></span></a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6 col-md-6 col-sm-6 wow fadeInUp" data-wow-delay=".5s">
+                    <div class="program-item gra-border">
+                        <div class="icons gra-border round10 d-center"><i class="fas fa-video webfont-icon"></i></div>
+                        <div class="content">
+                            <h4><a href="service-details.html">典禮拍攝及錄影</a></h4>
+                            <p>畢業典禮、校慶活動，提供藍光碟、高清MP4等格式，留住感動時刻。</p>
+                            <a href="service-details.html" class="readmore d-flex align-items-center gap-2">了解詳情 <span class="arrows mt-1"><i class="fa-solid fa-arrow-right"></i></span></a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6 col-md-6 col-sm-6 wow fadeInUp" data-wow-delay=".6s">
+                    <div class="program-item gra-border">
+                        <div class="icons gra-border round10 d-center"><i class="fas fa-credit-card webfont-icon"></i></div>
+                        <div class="content">
+                            <h4><a href="service-details.html">智能拍卡學生證</a></h4>
+                            <p>自家生產PVC拍卡、ID卡，一站式設計製作，安全可靠。</p>
+                            <a href="service-details.html" class="readmore d-flex align-items-center gap-2">了解詳情 <span class="arrows mt-1"><i class="fa-solid fa-arrow-right"></i></span></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+       
+    </section>
+
+    <!-- Portfolio 作品集 -->
+    <section class="protfolio-sectionv1 overflow-hidden space-bottom position-relative">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-lg-6">
+                    <div class="section-title text-center mb-40">
+                        <span class="sub-title wow fadeInUp p5-clr">作品樣本</span>
+                        <h3 class="m-title wow fadeInUp black" data-wow-delay=".3s">專業拍攝 · 真實呈現</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="singletab">
+                <div class="protfolio-tabs mb-60">
+                    <ul class="tablinks">
+                        <li class="nav-links active"><button class="tablink">畢業照</button></li>
+                        <li class="nav-links"><button class="tablink">證件相</button></li>
+                        <li class="nav-links"><button class="tablink">典禮花絮</button></li>
+                        <li class="nav-links"><button class="tablink">學生證</button></li>
+                    </ul>
+                </div>
+                <div class="tabcontents">
+                    <div class="tabitem active">
+                        <div class="row align-items-start g-lg-4 g-2">
+                            <div class="col-lg-4 col-md-4 col-sm-6 wow fadeInUp" data-wow-delay=".3s">
+                                <div class="protfolio-itemv1 position-relative overflow-hidden round10">
+                                    <img src="assets/images/service1.jpg" alt="畢業照">
+                                    <div class="protfolio-content-box p-lg-2 p-1">
+                                        <div class="box"><h4><a href="portfolio.html" class="white">專業畢業班合照</a></h4><p class="white">超過20年經驗</p></div>
+                                        <a href="portfolio.html" class="prot-arrow"><i class="fa-solid fa-arrow-right"></i></a>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-8 col-md-8 col-sm-6 wow fadeInUp" data-wow-delay=".3s">
+                                <div class="row g-lg-4 g-2">
+                                    <div class="col-lg-8 col-md-6">
+                                        <div class="protfolio-itemv1 position-relative overflow-hidden round10">
+                                            <img src="assets/images/service2.jpg" alt="團體照">
+                                            <div class="protfolio-content-box p-lg-2 p-1">
+                                                <div class="box"><h4><a href="portfolio.html" class="white">大型團體照</a></h4><p class="white">專業燈光及構圖</p></div>
+                                                <a href="portfolio.html" class="prot-arrow"><i class="fa-solid fa-arrow-right"></i></a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-4 col-md-6">
+                                        <div class="protfolio-itemv1 position-relative overflow-hidden round10">
+                                            <img src="assets/images/service3.jpg" alt="學士照">
+                                            <div class="protfolio-content-box p-lg-2 p-1">
+                                                <div class="box"><h4><a href="portfolio.html" class="white">學士照</a></h4><p class="white">多款背景選擇</p></div>
+                                                <a href="portfolio.html" class="prot-arrow"><i class="fa-solid fa-arrow-right"></i></a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tabitem"><div class="row"><div class="col-lg-12"><p class="text-center">更多證件相樣本敬請期待</p></div></div></div>
+                    <div class="tabitem"><div class="row"><div class="col-lg-12"><p class="text-center">典禮錄影作品樣本</p></div></div></div>
+                    <div class="tabitem"><div class="row"><div class="col-lg-12"><p class="text-center">智能學生證設計展示</p></div></div></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer-section overflow-hidden position-relative footer-style1 cmn-bg ">
+        <div class="footer-widgets-wrapper">
+            <div class="container">
+                <div class="row g-md-4 g-4 justify-content-between">
+                    <div class="col-xl-3 col-lg-3 col-md-6 col-sm-6 wow fadeInUp" data-wow-delay=".3s">
+                        <div class="single-footer-widget">
+                            <div class="widget-heads"><a href="index.html" class="footer-logo"><img src="assets/images/logo.png" alt="Studio One"></a></div>
+                            <div class="footer-content">
+                                <p class="pre-pragraph">一號工作室 - 專業攝影服務，用心記錄每個珍貴時刻。</p>
+                                <div class="social-wrapper social-empact d-flex align-items-center">
+                                    <a href="#" class="white"><i class="fab fa-facebook-f"></i></a>
+                                    <a href="#" class="white"><i class="fab fa-instagram"></i></a>
+                                    <a href="#" class="white"><i class="fab fa-youtube"></i></a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-xl-3 col-lg-3 col-md-6 col-sm-6 wow fadeInUp" data-wow-delay=".5s">
+                        <div class="single-footer-widget">
+                            <div class="widget-head"><h4 class="white">快速連結</h4></div>
+                            <ul class="list-area">
+                                <li><a href="about.html">關於我們</a></li>
+                                <li><a href="service.html">服務範圍</a></li>
+                                <li><a href="portfolio.html">作品樣本</a></li>
+                                <li><a href="contact.html">聯絡我們</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-xl-3 col-lg-3 col-md-6 col-sm-6 wow fadeInUp" data-wow-delay=".5s">
+                        <div class="single-footer-widget">
+                            <div class="widget-head"><h4 class="white">聯絡資訊</h4></div>
+                            <ul class="list-area list-contact">
+                                <li><i class="fa-solid fa-location-dot"></i> <span class="lited">九龍旺角彌敦道123號</span></li>
+                                <li><i class="far fa-envelope"></i> <a href="mailto:info@studioone.hk">info@studioone.hk</a></li>
+                                <li><i class="fa-solid fa-phone"></i> <a href="#" class="link">2385 0522 / 2385 0533</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <div class="container">
+                <div class="footer-wrapper d-md-flex d-grid gap-md-0 gap-2 align-items-center justify-content-md-between justify-content-center text-md-start text-center">
+                    <p class="wow fadeInLeft color-2" data-wow-delay=".3s">&copy; 2025 Studio One 一號工作室. All rights reserved.</p>
+                    <ul class="footer-menu wow fadeInRight" data-wow-delay=".5s">
+                        <li><a href="contact.html">私隱政策</a></li>
+                        <li><a href="contact.html">使用條款</a></li>
+                    </ul>
+                </div>
+            </div>
+            <a href="#" id="scrollUp" class="scroll-icon"><i class="far fa-arrow-up"></i></a>
+        </div>
+        <img src="assets/images/footer/f-apple.png" alt="" class="footer-apple position-absolute">
+        <img src="assets/images/footer/f-cut.png" alt="" class="footer-cut position-absolute">
+    </footer>
+
+    <!-- JS -->
+    <script src="assets/js/jquery-3.7.1.min.js"></script>
+    <script src="assets/js/viewport.jquery.js"></script>
+    <script src="assets/js/bootstrap.bundle.min.js"></script>
+    <script src="assets/js/jquery.nice-select.min.js"></script>
+    <script src="assets/js/jquery.waypoints.js"></script>
+    <script src="assets/js/jquery.counterup.min.js"></script>
+    <script src="assets/js/swiper-bundle.min.js"></script>
+    <script src="assets/js/jquery.meanmenu.min.js"></script>
+    <script src="assets/js/jquery.magnific-popup.min.js"></script>
+    <script src="assets/js/wow.min.js"></script>
+    <script src="assets/js/main.js"></script>
+</body>
+</html>
