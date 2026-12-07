@@ -1,0 +1,136 @@
+# studionew
+# CodeIgniter 4 — exclude secrets, dependencies, caches, logs,
+# uploads, dumps, and local junk from Git. Keep app source,
+# composer.lock, and schema/migration SQL.
+
+#-------------------------
+# Secrets and environment
+#-------------------------
+.env
+.env.*
+!.env.example
+.envdev
+
+# Payment / encryption keys (never commit)
+writable/keys/*
+!writable/keys/index.html
+!writable/keys/.gitkeep
+!writable/keys/.htaccess
+*.pem
+
+#-------------------------
+# Composer / dependencies
+#-------------------------
+/vendor/
+/composer.phar
+
+#-------------------------
+# CI4 writable runtime
+# (keep placeholders so the dirs exist after clone)
+#-------------------------
+writable/cache/*
+!writable/cache/index.html
+!writable/cache/.gitkeep
+!writable/cache/.htaccess
+
+writable/logs/*
+!writable/logs/index.html
+!writable/logs/.gitkeep
+!writable/logs/.htaccess
+
+writable/session/*
+!writable/session/index.html
+!writable/session/.gitkeep
+!writable/session/.htaccess
+
+writable/uploads/*
+!writable/uploads/index.html
+!writable/uploads/.gitkeep
+!writable/uploads/.htaccess
+
+writable/debugbar/*
+!writable/debugbar/index.html
+!writable/debugbar/.gitkeep
+!writable/debugbar/.htaccess
+
+writable/temp/*
+!writable/temp/index.html
+!writable/temp/.gitkeep
+!writable/temp/.htaccess
+
+writable/mpdf/*
+!writable/mpdf/index.html
+!writable/mpdf/.gitkeep
+!writable/mpdf/.htaccess
+
+# Scratch / debug files dropped into writable/
+writable/tmp_*
+writable/*.log
+
+#-------------------------
+# User uploads
+# (photos, samples, service images, etc.)
+#-------------------------
+public/uploads/*
+!public/uploads/index.html
+!public/uploads/.gitkeep
+!public/uploads/.htaccess
+
+#-------------------------
+# Database dumps / snapshots
+# Keep schema and migration scripts such as
+# migration_*.sql, package_*.sql, alter_*.sql
+#-------------------------
+sql/studioone_new*.sql
+*.sql.gz
+*.sql.zip
+*.sql.bak
+*backup*.sql
+*dump*.sql
+
+#-------------------------
+# Logs, scratch, and local temp
+#-------------------------
+*.log
+php_errors.log
+error_log
+/_tmp_*
+/tmp_*
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+
+# Local test / debug scripts in the web root
+/public/test_*.php
+
+# Machine-local PHP config (keep guestbook/php.ini and public/.user.ini)
+/php.ini
+
+#-------------------------
+# PHPUnit / test caches
+#-------------------------
+.phpunit.result.cache
+.phpunit.cache/
+.phpunit.cache
+
+#-------------------------
+# IDE and OS junk
+#-------------------------
+.idea/
+.vscode/
+*.code-workspace
+.DS_Store
+.AppleDouble
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+#-------------------------
+# Guestbook lock files
+#-------------------------
+guestbook/db/*.lck
