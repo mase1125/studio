@@ -384,57 +384,14 @@ class Reports extends BaseController
     // ✅ 有選學校 → 執行原本邏輯
     $statuses = ['paid', 'processing', 'completed'];
     $orderItemModel = new OrderItemModel();
-    helper('photo');
     $items = $orderItemModel->getShippingReport(
         $schoolId, $statuses, $dateFrom, $dateTo, $paymentMethod, true
     );
 
     // ============================================================
-    // 3. 明細彙總（按學校+相片+規格+單價）
+    // 3. 明細彙總（按學校+相片+班別+規格+單價）
     // ============================================================
-    $detailRows = [];
-    foreach ($items as $item) {
-        $isFee = !empty($item['is_package_fee']) || (int)($item['photo_id'] ?? 1) === 0;
-        $photoLabel = (string)($item['photo_no'] ?? '-');
-        if ($isFee) {
-            $photoLabel = trim($photoLabel);
-            if ($photoLabel === '' || $photoLabel === '-') {
-                $photoLabel = (string)($item['spec_name'] ?? '套餐費用');
-            }
-            if (mb_strpos($photoLabel, '套餐費用') === false) {
-                $photoLabel = '套餐費用（' . $photoLabel . '）';
-            }
-        } else {
-            $photoLabel = photo_name_with_class($item['photo_no'] ?? '-', $item['class_name'] ?? '');
-        }
-        $key = ($item['school_id'] ?? 0) . '_' . $photoLabel . '_'
-             . $item['spec_id'] . '_' . $item['unit_price'] . '_' . ($isFee ? 'fee' : 'photo');
-
-        if (!isset($detailRows[$key])) {
-            $detailRows[$key] = [
-                'school_id'      => $item['school_id'] ?? 0,
-                'school_name'    => $item['school_name'] ?? '-',
-                'photo_no'       => $photoLabel,
-                'class_name'     => $isFee ? '套餐' : ($item['class_name'] ?? '全校'),
-                'spec_id'        => $item['spec_id'] ?? 0,
-                'spec_name'      => $item['spec_name'] ?? '-',
-                'spec_size'      => $isFee ? '套餐' : ($item['spec_size'] ?? ''),
-                'spec_type'      => $isFee ? '套餐費用' : ($item['spec_type'] ?? '-'),
-                'unit_price'     => (float)($item['unit_price'] ?? 0),
-                'total_quantity' => 0,
-                'total_amount'   => 0,
-                'is_package_fee' => $isFee,
-            ];
-        }
-        if ($isFee) {
-            $detailRows[$key]['total_amount']   += (float)$item['total_amount'];
-        } else {
-            $detailRows[$key]['total_quantity'] += (int)$item['total_quantity'];
-            $detailRows[$key]['total_amount']   += (float)$item['total_amount'];
-        }
-    }
-
-    $detailRows = $this->arrangePhotoSummaryRows(array_values($detailRows));
+    $detailRows = $this->buildPhotoSummaryDetailRows($items);
 
     // ============================================================
     // 4. 按學校彙總
@@ -1401,6 +1358,64 @@ class Reports extends BaseController
 	}
 
 	/**
+	 * 相片數量整合表明細。級相的班別是下單學生的班，相片編號仍用相片本身的年級編號。
+	 */
+	protected function buildPhotoSummaryDetailRows(array $items): array
+	{
+		helper('photo');
+		$detailRows = [];
+		foreach ($items as $item) {
+			$isFee = !empty($item['is_package_fee']) || (int) ($item['photo_id'] ?? 1) === 0;
+			$photoLabel = (string) ($item['photo_no'] ?? '-');
+			if ($isFee) {
+				$photoLabel = trim($photoLabel);
+				if ($photoLabel === '' || $photoLabel === '-') {
+					$photoLabel = (string) ($item['spec_name'] ?? '套餐費用');
+				}
+				if (mb_strpos($photoLabel, '套餐費用') === false) {
+					$photoLabel = '套餐費用（' . $photoLabel . '）';
+				}
+				$className = '套餐';
+			} else {
+				$labelClass = $item['photo_class_name'] ?? $item['class_name'] ?? '';
+				$photoLabel = photo_name_with_class($item['photo_no'] ?? '-', $labelClass);
+				$className = trim((string) ($item['class_name'] ?? ''));
+				if ($className === '') {
+					$className = '全校';
+				}
+			}
+
+			$key = ($item['school_id'] ?? 0) . '_' . $photoLabel . '_' . $className . '_'
+				. ($item['spec_id'] ?? 0) . '_' . ($item['unit_price'] ?? 0) . '_' . ($isFee ? 'fee' : 'photo');
+
+			if (!isset($detailRows[$key])) {
+				$detailRows[$key] = [
+					'school_id'      => $item['school_id'] ?? 0,
+					'school_name'    => $item['school_name'] ?? '-',
+					'photo_no'       => $photoLabel,
+					'class_name'     => $className,
+					'spec_id'        => $item['spec_id'] ?? 0,
+					'spec_name'      => $item['spec_name'] ?? '-',
+					'spec_size'      => $isFee ? '套餐' : $this->normalizePhotoSummarySize((string) ($item['spec_size'] ?? '')),
+					'spec_type'      => $isFee ? '套餐費用' : ($item['spec_type'] ?? '-'),
+					'unit_price'     => (float) ($item['unit_price'] ?? 0),
+					'total_quantity' => 0,
+					'total_amount'   => 0,
+					'is_package_fee' => $isFee,
+				];
+			}
+			if ($isFee) {
+				$detailRows[$key]['total_amount'] += (float) $item['total_amount'];
+			} else {
+				$detailRows[$key]['total_quantity'] += (int) $item['total_quantity'];
+				$detailRows[$key]['total_amount'] += (float) $item['total_amount'];
+			}
+		}
+
+		return $this->arrangePhotoSummaryRows(array_values($detailRows));
+	}
+
+	/**
 	 * 整合表表面處理順序：基本、裱卡、過膠。
 	 */
 	protected function photoSummaryFinishRank($name): int
@@ -1419,9 +1434,26 @@ class Reports extends BaseController
 		return 9;
 	}
 
-	protected function photoSummarySizeLabel(array $row): string
+	protected function normalizePhotoSummarySize(string $size): string
+	{
+		return strtoupper(preg_replace('/\s+/', '', trim($size)));
+	}
+
+	protected function photoSummarySpecText(array $row): string
 	{
 		$size = trim((string) ($row['spec_size'] ?? ''));
+		$type = trim((string) ($row['spec_type'] ?? ''));
+		if ($type === '' || $type === '-') {
+			$type = trim((string) ($row['spec_name'] ?? ''));
+		}
+		$text = trim($size . ' ' . $type);
+
+		return $text !== '' ? $text : '-';
+	}
+
+	protected function photoSummarySizeLabel(array $row): string
+	{
+		$size = $this->normalizePhotoSummarySize((string) ($row['spec_size'] ?? ''));
 		if ($size !== '') {
 			return $size;
 		}
@@ -1657,7 +1689,6 @@ class Reports extends BaseController
 		$viewBy = $this->request->getGet('view_by') ?? 'school';  
 
 		$orderItemModel = new OrderItemModel();
-		helper('photo');
 		$statuses = ['paid', 'processing', 'completed'];
 		$paymentMethod = $this->getFilter('payment_method', 'reports');
 		$items = $orderItemModel->getShippingReport($schoolId, $statuses, $dateFrom, $dateTo, $paymentMethod, true);
@@ -1671,50 +1702,9 @@ class Reports extends BaseController
 		$schoolName = $school['name'] ?? '全部學校';
 
 		// ============================================================
-		// 1. 明細（按學校+相片+規格+單價）
+		// 1. 明細（按學校+相片+班別+規格+單價）
 		// ============================================================
-		$detailRows = [];
-		foreach ($items as $item) {
-			$isFee = !empty($item['is_package_fee']) || (int)($item['photo_id'] ?? 1) === 0;
-			$photoLabel = (string)($item['photo_no'] ?? '-');
-			if ($isFee) {
-				$photoLabel = trim($photoLabel);
-				if ($photoLabel === '' || $photoLabel === '-') {
-					$photoLabel = (string)($item['spec_name'] ?? '套餐費用');
-				}
-				if (mb_strpos($photoLabel, '套餐費用') === false) {
-					$photoLabel = '套餐費用（' . $photoLabel . '）';
-				}
-			} else {
-				$photoLabel = photo_name_with_class($item['photo_no'] ?? '-', $item['class_name'] ?? '');
-			}
-			$key = ($item['school_id'] ?? 0) . '_' . $photoLabel . '_'
-				 . $item['spec_id'] . '_' . $item['unit_price'] . '_' . ($isFee ? 'fee' : 'photo');
-
-			if (!isset($detailRows[$key])) {
-				$detailRows[$key] = [
-					'school_id'      => $item['school_id'] ?? 0,
-					'school_name'    => $item['school_name'] ?? '-',
-					'photo_no'       => $photoLabel,
-					'class_name'     => $isFee ? '套餐' : ($item['class_name'] ?? '全校'),
-					'spec_id'        => $item['spec_id'] ?? 0,
-					'spec_name'      => $item['spec_name'] ?? '-',
-					'spec_size'      => $isFee ? '套餐' : ($item['spec_size'] ?? ''),
-					'spec_type'      => $isFee ? '套餐費用' : ($item['spec_type'] ?? '-'),
-					'unit_price'     => (float)($item['unit_price'] ?? 0),
-					'total_quantity' => 0,
-					'total_amount'   => 0,
-					'is_package_fee' => $isFee,
-				];
-			}
-			if ($isFee) {
-				$detailRows[$key]['total_amount']   += (float)$item['total_amount'];
-			} else {
-				$detailRows[$key]['total_quantity'] += (int)$item['total_quantity'];
-				$detailRows[$key]['total_amount']   += (float)$item['total_amount'];
-			}
-		}
-		$detailRows = $this->arrangePhotoSummaryRows(array_values($detailRows));
+		$detailRows = $this->buildPhotoSummaryDetailRows($items);
 
 		// ============================================================
 		// 2. 按規格彙總
@@ -1767,7 +1757,7 @@ class Reports extends BaseController
 
 			$byClass[$key]['items'][] = [
 				'photo_no'       => $row['photo_no'],
-				'spec_name'      => $row['spec_name'],
+				'spec_name'      => $this->photoSummarySpecText($row),
 				'unit_price'     => $row['unit_price'],
 				'total_quantity' => $row['total_quantity'],
 				'total_amount'   => $row['total_amount'],

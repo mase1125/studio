@@ -134,11 +134,17 @@ class OrderItemModel extends BaseModel
 			$filters .= " AND o.payment_method = " . $db->escape($paymentMethod);
 		}
 		
+		// 級相的 class_name 只存年級（例如 6）。分班要按下單學生的班別（6A、6B），
+		// 否則各班數量會被加成一筆年級總數。
+		$classExpr = "CASE WHEN p.is_group_photo = 1 THEN COALESCE(NULLIF(st.class_name, ''), NULLIF(p.class_name, ''), '級相') ELSE p.class_name END";
+
 		$sql = "
 			SELECT 
 				p.id as photo_id,
 				p.photo_no,
-				p.class_name,
+				{$classExpr} as class_name,
+				p.class_name as photo_class_name,
+				p.is_group_photo,
 				p.school_id,
 				oi.spec_id,
 				oi.spec_name,
@@ -153,6 +159,7 @@ class OrderItemModel extends BaseModel
 			FROM order_items oi
 			INNER JOIN orders o ON o.id = oi.order_id
 			INNER JOIN photos p ON p.id = oi.photo_id
+			LEFT JOIN students st ON st.id = o.student_id
 			LEFT JOIN schools sc ON sc.id = p.school_id
 			LEFT JOIN product_specs ps ON ps.id = oi.spec_id
 			WHERE o.status IN ({$statusList})
@@ -163,8 +170,8 @@ class OrderItemModel extends BaseModel
 		}
 		$sql .= $filters;
 		
-		$sql .= " GROUP BY p.id, oi.spec_id, oi.unit_price, ps.size, ps.type
-				  ORDER BY sc.name ASC, p.photo_no ASC, ps.size ASC,
+		$sql .= " GROUP BY p.id, oi.spec_id, oi.unit_price, ps.size, ps.type, {$classExpr}
+				  ORDER BY sc.name ASC, p.photo_no ASC, {$classExpr} ASC, ps.size ASC,
 				    CASE
 				      WHEN ps.type LIKE '%基本%' OR oi.spec_name LIKE '%基本%' THEN 1
 				      WHEN ps.type LIKE '%過膠%' OR oi.spec_name LIKE '%過膠%' THEN 2
