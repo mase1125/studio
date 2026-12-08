@@ -233,7 +233,7 @@
                 </div>
                 <h3>相片數量整合表</h3>
                 <p>
-                    按學校、規格、班別三種檢視統計需要沖印的數量。
+                    按學校、規格、班別、級相檢視統計需要沖印的數量。
                     用於物流準備、相紙採購、分班裝袋。
                 </p>
                 <a href="<?= base_url('admin/reports/photo-summary') ?>" class="btn btn-success">

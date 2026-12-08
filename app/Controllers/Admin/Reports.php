@@ -367,6 +367,7 @@ class Reports extends BaseController
             'by_school'    => [],
             'by_spec'      => [],
             'by_class'     => [],
+            'by_grade'     => [],
             'total_items'  => 0,
             'total_amount' => 0,
             'school'           => null,
@@ -507,6 +508,14 @@ class Reports extends BaseController
         return strcmp($a['class_name'], $b['class_name']);
     });
 
+    $byGrade = $this->buildGradePhotoGroups($detailRows);
+    $displayRows = $detailRows;
+    if ($viewBy === 'grade') {
+        $displayRows = array_values(array_filter($detailRows, static function ($row) {
+            return !empty($row['is_group_photo']);
+        }));
+    }
+
     // ============================================================
     // 7. 學校資訊
     // ============================================================
@@ -519,12 +528,13 @@ class Reports extends BaseController
     return view('admin/reports/photo_summary', [
         'page_title' => '相片數量整合表',
         'view_by'      => $viewBy,
-        'detail_rows'  => $detailRows,
+        'detail_rows'  => $displayRows,
         'by_school'    => $bySchool,
         'by_spec'      => $bySpec,
         'by_class'     => $byClass,
-        'total_items'  => array_sum(array_column($detailRows, 'total_quantity')),
-        'total_amount' => array_sum(array_column($detailRows, 'total_amount')),
+        'by_grade'     => $byGrade,
+        'total_items'  => array_sum(array_column($displayRows, 'total_quantity')),
+        'total_amount' => array_sum(array_column($displayRows, 'total_amount')),
         'school'           => $schoolModel->find($schoolId),
         'schools'          => $schoolModel->getOptions(),
         'selected_school'  => $schoolId,
@@ -1402,6 +1412,7 @@ class Reports extends BaseController
 					'total_quantity' => 0,
 					'total_amount'   => 0,
 					'is_package_fee' => $isFee,
+					'is_group_photo' => !$isFee && !empty($item['is_group_photo']),
 				];
 			}
 			if ($isFee) {
@@ -1451,6 +1462,67 @@ class Reports extends BaseController
 		return $text !== '' ? $text : '-';
 	}
 
+	/**
+	 * 級相報表規格，例如 8X16基本。
+	 */
+	protected function photoSummaryGradeSpec(array $row): string
+	{
+		return preg_replace('/\s+/u', '', $this->photoSummarySpecText($row)) ?: '-';
+	}
+
+	/**
+	 * 只取級相，按班別再按相片、尺寸、基本／裱卡／過膠排列。
+	 */
+	protected function buildGradePhotoGroups(array $detailRows): array
+	{
+		$rows = array_values(array_filter($detailRows, static function ($row) {
+			return !empty($row['is_group_photo']);
+		}));
+		usort($rows, function ($a, $b) {
+			$cmp = strcmp((string) ($a['school_name'] ?? ''), (string) ($b['school_name'] ?? ''));
+			if ($cmp !== 0) {
+				return $cmp;
+			}
+			$cmp = strnatcasecmp((string) ($a['class_name'] ?? ''), (string) ($b['class_name'] ?? ''));
+			if ($cmp !== 0) {
+				return $cmp;
+			}
+			$cmp = strnatcasecmp((string) ($a['photo_no'] ?? ''), (string) ($b['photo_no'] ?? ''));
+			if ($cmp !== 0) {
+				return $cmp;
+			}
+			$cmp = strnatcasecmp($this->photoSummarySizeLabel($a), $this->photoSummarySizeLabel($b));
+			if ($cmp !== 0) {
+				return $cmp;
+			}
+
+			return $this->photoSummaryFinishRank($a['spec_type'] ?? $a['spec_name'] ?? '')
+				<=> $this->photoSummaryFinishRank($b['spec_type'] ?? $b['spec_name'] ?? '');
+		});
+
+		$groups = [];
+		foreach ($rows as $row) {
+			$key = ($row['school_id'] ?? 0) . '_' . ($row['class_name'] ?? '');
+			if (!isset($groups[$key])) {
+				$groups[$key] = [
+					'school_name'    => $row['school_name'] ?? '-',
+					'class_name'     => $row['class_name'] ?? '-',
+					'total_quantity' => 0,
+					'items'          => [],
+				];
+			}
+			$groups[$key]['total_quantity'] += (int) ($row['total_quantity'] ?? 0);
+			$groups[$key]['items'][] = [
+				'photo_no'       => $row['photo_no'] ?? '-',
+				'spec_name'      => $this->photoSummaryGradeSpec($row),
+				'unit_price'     => (float) ($row['unit_price'] ?? 0),
+				'total_quantity' => (int) ($row['total_quantity'] ?? 0),
+			];
+		}
+
+		return array_values($groups);
+	}
+
 	protected function photoSummarySizeLabel(array $row): string
 	{
 		$size = $this->normalizePhotoSummarySize((string) ($row['spec_size'] ?? ''));
@@ -1484,7 +1556,8 @@ class Reports extends BaseController
 	}
 
 	/**
-	 * 按學校、相片編號、班別、尺寸、類型排序，並在每個尺寸組最後一行記 TOTAL。
+	 * 按學校、相片編號、班別、尺寸、類型排序。
+	 * 每個尺寸組最後一行的 TOTAL 是該組單價乘數量的金額合計。
 	 */
 	protected function arrangePhotoSummaryRows(array $rows): array
 	{
@@ -1522,7 +1595,7 @@ class Reports extends BaseController
 			$size = $this->photoSummarySizeLabel($rows[$i]);
 			$key = ($rows[$i]['school_name'] ?? '') . '|' . ($rows[$i]['photo_no'] ?? '') . '|'
 				. ($rows[$i]['class_name'] ?? '') . '|' . $size;
-			$qty = 0;
+			$amount = 0.0;
 			$j = $i;
 			while ($j < $count) {
 				$sizeJ = $this->photoSummarySizeLabel($rows[$j]);
@@ -1531,7 +1604,11 @@ class Reports extends BaseController
 				if ($keyJ !== $key) {
 					break;
 				}
-				$qty += (int) ($rows[$j]['total_quantity'] ?? 0);
+				$lineAmount = (float) ($rows[$j]['unit_price'] ?? 0) * (float) ($rows[$j]['total_quantity'] ?? 0);
+				if ($lineAmount == 0.0) {
+					$lineAmount = (float) ($rows[$j]['total_amount'] ?? 0);
+				}
+				$amount += $lineAmount;
 				$j++;
 			}
 			$groupIndex++;
@@ -1539,7 +1616,7 @@ class Reports extends BaseController
 				$rows[$k]['size_label'] = $size;
 				$rows[$k]['type_label'] = $this->photoSummaryTypeLabel($rows[$k]);
 				$rows[$k]['group_shade'] = ($groupIndex % 2) === 1;
-				$rows[$k]['group_total'] = ($k === $j - 1) ? $qty : null;
+				$rows[$k]['group_total'] = ($k === $j - 1) ? $amount : null;
 			}
 			$i = $j;
 		}
@@ -1705,6 +1782,10 @@ class Reports extends BaseController
 		// 1. 明細（按學校+相片+班別+規格+單價）
 		// ============================================================
 		$detailRows = $this->buildPhotoSummaryDetailRows($items);
+		$byGrade = $this->buildGradePhotoGroups($detailRows);
+		if ($viewBy === 'grade' && $byGrade === []) {
+			return redirect()->back()->with('error', '沒有級相數據可匯出');
+		}
 
 		// ============================================================
 		// 2. 按規格彙總
@@ -1775,12 +1856,17 @@ class Reports extends BaseController
 		// ============================================================
 		$totalQty    = array_sum(array_column($detailRows, 'total_quantity'));
 		$totalAmount = array_sum(array_column($detailRows, 'total_amount'));
+		if ($viewBy === 'grade') {
+			$totalQty = array_sum(array_column($byGrade, 'total_quantity'));
+			$totalAmount = 0;
+		}
 
 		// ✅ 檔名加入檢視類型與學校
 		$viewSuffix = [
 			'school' => '_按學校',
 			'spec'   => '_按規格',
 			'class'  => '_按班別',
+			'grade'  => '_按級相',
 		][$viewBy] ?? '';
 
 		$dateSuffix = ($dateFrom && $dateTo)
@@ -1816,7 +1902,7 @@ class Reports extends BaseController
 						$row['group_total'] === null ? '' : number_format($row['group_total'], 2, '.', ''),
 					]);
 				}
-				fputcsv($output, ['', '', '', '', '', '總計', number_format($totalQty, 2, '.', ''), number_format($totalAmount, 2, '.', ''), '']);
+				fputcsv($output, ['', '', '', '', '', '總計', number_format($totalQty, 2, '.', ''), number_format($totalAmount, 2, '.', ''), number_format($totalAmount, 2, '.', '')]);
 
 			} elseif ($viewBy === 'spec') {
 				// 按規格彙總
@@ -1836,6 +1922,22 @@ class Reports extends BaseController
 					]);
 				}
 				fputcsv($output, ['總計', '', '', $totalQty, number_format($totalAmount, 2, '.', ''), '']);
+
+			} elseif ($viewBy === 'grade') {
+				fputcsv($output, ['班別', '相片編號', '規格', '數量']);
+				foreach ($byGrade as $cls) {
+					$first = true;
+					foreach ($cls['items'] as $item) {
+						fputcsv($output, [
+							$first ? $cls['class_name'] : '',
+							$item['photo_no'],
+							$item['spec_name'],
+							$item['total_quantity'],
+						]);
+						$first = false;
+					}
+				}
+				fputcsv($output, ['總計', '', '', $totalQty]);
 
 			} else { // class
 				// 按班別
@@ -1875,9 +1977,10 @@ class Reports extends BaseController
 			'school' => '按學校（明細）',
 			'spec'   => '按規格（全公司採購彙總）',
 			'class'  => '按班別（分班裝袋）',
+			'grade'  => '按級相（分班）',
 		][$viewBy] ?? '按學校';
 
-		$titleSpan = $viewBy === 'school' ? 'I' : 'H';
+		$titleSpan = $viewBy === 'school' ? 'I' : ($viewBy === 'grade' ? 'D' : 'H');
 
 		// ---- 標題 ----
 		$sheet->setCellValue('A1', '相片數量整合表 — ' . $viewLabel);
@@ -1948,7 +2051,8 @@ class Reports extends BaseController
 			$sheet->setCellValue('F' . $row, '總計');
 			$sheet->setCellValue('G' . $row, $totalQty);
 			$sheet->setCellValue('H' . $row, $totalAmount);
-			$sheet->getStyle('F' . $row . ':H' . $row)
+			$sheet->setCellValue('I' . $row, $totalAmount);
+			$sheet->getStyle('F' . $row . ':I' . $row)
 				  ->getNumberFormat()->setFormatCode('#,##0.00');
 			$sheet->getStyle('A' . $row . ':I' . $row)->getFont()->setBold(true);
 			$sheet->getStyle('A' . $row . ':I' . $row)->getFill()
@@ -2004,6 +2108,66 @@ class Reports extends BaseController
 				  ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
 				  ->getStartColor()->setARGB('FFE8D8');
 
+		} elseif ($viewBy === 'grade') {
+			$headers = ['班別', '相片編號', '規格', '數量'];
+			$cols = ['A', 'B', 'C', 'D'];
+			$headerRow = $row;
+			foreach ($headers as $i => $h) {
+				$col = $cols[$i];
+				$sheet->setCellValue($col . $row, $h);
+				$sheet->getStyle($col . $row)->getFont()->setBold(true);
+				$sheet->getStyle($col . $row)->getAlignment()
+					  ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+				$sheet->getStyle($col . $row)->getFill()
+					  ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+					  ->getStartColor()->setARGB('FFF2D1');
+			}
+			$row++;
+
+			$groupIndex = 0;
+			foreach ($byGrade as $cls) {
+				$start = $row;
+				$count = count($cls['items']);
+				foreach ($cls['items'] as $item) {
+					$sheet->setCellValue('B' . $row, $item['photo_no']);
+					$sheet->setCellValue('C' . $row, $item['spec_name']);
+					$sheet->setCellValue('D' . $row, $item['total_quantity']);
+					$sheet->getStyle('B' . $row . ':C' . $row)
+						  ->getAlignment()
+						  ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+					$sheet->getStyle('D' . $row)
+						  ->getAlignment()
+						  ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+					if ($groupIndex % 2 === 1) {
+						$sheet->getStyle('A' . $row . ':D' . $row)->getFill()
+							  ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+							  ->getStartColor()->setARGB('FFD9D9D9');
+					}
+					$row++;
+				}
+				if ($count > 0) {
+					$sheet->setCellValue('A' . $start, $cls['class_name']);
+					if ($count > 1) {
+						$sheet->mergeCells('A' . $start . ':A' . ($start + $count - 1));
+					}
+					$sheet->getStyle('A' . $start)->getAlignment()
+						  ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
+						  ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+					$sheet->getStyle('A' . $start)->getFont()->setBold(true);
+				}
+				$groupIndex++;
+			}
+
+			$sheet->setCellValue('C' . $row, '總計');
+			$sheet->setCellValue('D' . $row, $totalQty);
+			$sheet->getStyle('A' . $row . ':D' . $row)->getFont()->setBold(true);
+			$sheet->getStyle('A' . $row . ':D' . $row)->getFill()
+				  ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+				  ->getStartColor()->setARGB('FFE8D8');
+			$sheet->getStyle('A' . $headerRow . ':D' . $row)->getBorders()->getAllBorders()
+				  ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)
+				  ->getColor()->setARGB('FFB0B0B0');
+
 		} else { // class
 			// ============================================================
 			// 按班別
@@ -2048,7 +2212,7 @@ class Reports extends BaseController
 				  ->getStartColor()->setARGB('FFE8D8');
 		}
 
-		foreach (range('A', $viewBy === 'school' ? 'I' : 'H') as $col) {
+		foreach (range('A', $viewBy === 'school' ? 'I' : ($viewBy === 'grade' ? 'D' : 'H')) as $col) {
 			$sheet->getColumnDimension($col)->setAutoSize(true);
 		}
 

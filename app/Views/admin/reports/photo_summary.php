@@ -386,6 +386,10 @@
                class="view-tab <?= ($view_by ?? '') === 'class' ? 'active' : '' ?>">
                 <i class="fas fa-users"></i> 按班別（分班裝袋）
             </a>
+            <a href="<?= $baseUrl ?>?view_by=grade<?= $baseParams ?>"
+               class="view-tab <?= ($view_by ?? '') === 'grade' ? 'active' : '' ?>">
+                <i class="fas fa-graduation-cap"></i> 按級相（分班）
+            </a>
         </div>
 
         <!-- 統計摘要 -->
@@ -413,7 +417,7 @@
             <div class="empty-state">
                 <i class="fas fa-box-open"></i>
                 <h4>暫無資料</h4>
-                <p>請調整篩選條件，或確認訂單狀態（只統計已付款、處理中、已完成的訂單）</p>
+                <p><?= ($view_by ?? '') === 'grade' ? '這所學校目前沒有已付款的級相訂單。' : '請調整篩選條件，或確認訂單狀態（只統計已付款、處理中、已完成的訂單）' ?></p>
             </div>
 
         <?php else: ?>
@@ -455,7 +459,7 @@
                                 <td colspan="6" style="text-align:right;">總計</td>
                                 <td class="num qty"><?= number_format($total_items ?? 0, 2) ?></td>
                                 <td class="num amount"><?= number_format($total_amount ?? 0, 2) ?></td>
-                                <td></td>
+                                <td class="num"><?= number_format($total_amount ?? 0, 2) ?></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -552,6 +556,42 @@
                         <div class="number success">$<?= number_format($total_amount ?? 0, 2) ?></div>
                         <div class="label">💰 全公司總金額</div>
                     </div>
+                </div>
+
+            <?php elseif (($view_by ?? '') === 'grade'): ?>
+                <!-- 按級相：班別、相片編號、規格、數量 -->
+                <div class="table-wrap">
+                    <table class="report-table sheet">
+                        <thead>
+                            <tr>
+                                <th>班別</th>
+                                <th>相片編號</th>
+                                <th>規格</th>
+                                <th class="num">數量</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($by_grade ?? [] as $groupIndex => $cls): ?>
+                                <?php $rowCount = count($cls['items'] ?? []); ?>
+                                <?php foreach ($cls['items'] ?? [] as $itemIndex => $item): ?>
+                                <tr class="<?= ($groupIndex % 2) === 1 ? 'group-shade' : '' ?>">
+                                    <?php if ($itemIndex === 0): ?>
+                                    <td rowspan="<?= $rowCount ?>" style="vertical-align:middle; font-weight:700; text-align:center;"><?= esc($cls['class_name'] ?? '-') ?></td>
+                                    <?php endif; ?>
+                                    <td><strong><?= esc($item['photo_no'] ?? '-') ?></strong></td>
+                                    <td><?= esc($item['spec_name'] ?? '-') ?></td>
+                                    <td class="num qty"><?= number_format($item['total_quantity'] ?? 0) ?></td>
+                                </tr>
+                                <?php endforeach; ?>
+                            <?php endforeach; ?>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" style="text-align:right;">總計</td>
+                                <td class="num qty"><?= number_format($total_items ?? 0) ?></td>
+                            </tr>
+                        </tfoot>
+                    </table>
                 </div>
 
             <?php endif; ?>
