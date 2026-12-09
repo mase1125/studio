@@ -459,7 +459,7 @@
                                 <td colspan="6" style="text-align:right;">總計</td>
                                 <td class="num qty"><?= number_format($total_items ?? 0, 2) ?></td>
                                 <td class="num amount"><?= number_format($total_amount ?? 0, 2) ?></td>
-                                <td class="num"><?= number_format($total_amount ?? 0, 2) ?></td>
+                                <td class="num"><?= number_format($total_items ?? 0, 2) ?></td>
                             </tr>
                         </tfoot>
                     </table>

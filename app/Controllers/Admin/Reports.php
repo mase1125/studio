@@ -1557,7 +1557,7 @@ class Reports extends BaseController
 
 	/**
 	 * 按學校、相片編號、班別、尺寸、類型排序。
-	 * 每個尺寸組最後一行的 TOTAL 是該組單價乘數量的金額合計。
+	 * 每個尺寸組最後一行的 TOTAL 是該組數量合計。
 	 */
 	protected function arrangePhotoSummaryRows(array $rows): array
 	{
@@ -1595,7 +1595,7 @@ class Reports extends BaseController
 			$size = $this->photoSummarySizeLabel($rows[$i]);
 			$key = ($rows[$i]['school_name'] ?? '') . '|' . ($rows[$i]['photo_no'] ?? '') . '|'
 				. ($rows[$i]['class_name'] ?? '') . '|' . $size;
-			$amount = 0.0;
+			$qty = 0;
 			$j = $i;
 			while ($j < $count) {
 				$sizeJ = $this->photoSummarySizeLabel($rows[$j]);
@@ -1604,11 +1604,7 @@ class Reports extends BaseController
 				if ($keyJ !== $key) {
 					break;
 				}
-				$lineAmount = (float) ($rows[$j]['unit_price'] ?? 0) * (float) ($rows[$j]['total_quantity'] ?? 0);
-				if ($lineAmount == 0.0) {
-					$lineAmount = (float) ($rows[$j]['total_amount'] ?? 0);
-				}
-				$amount += $lineAmount;
+				$qty += (int) ($rows[$j]['total_quantity'] ?? 0);
 				$j++;
 			}
 			$groupIndex++;
@@ -1616,7 +1612,7 @@ class Reports extends BaseController
 				$rows[$k]['size_label'] = $size;
 				$rows[$k]['type_label'] = $this->photoSummaryTypeLabel($rows[$k]);
 				$rows[$k]['group_shade'] = ($groupIndex % 2) === 1;
-				$rows[$k]['group_total'] = ($k === $j - 1) ? $amount : null;
+				$rows[$k]['group_total'] = ($k === $j - 1) ? $qty : null;
 			}
 			$i = $j;
 		}
@@ -1902,7 +1898,7 @@ class Reports extends BaseController
 						$row['group_total'] === null ? '' : number_format($row['group_total'], 2, '.', ''),
 					]);
 				}
-				fputcsv($output, ['', '', '', '', '', '總計', number_format($totalQty, 2, '.', ''), number_format($totalAmount, 2, '.', ''), number_format($totalAmount, 2, '.', '')]);
+				fputcsv($output, ['', '', '', '', '', '總計', number_format($totalQty, 2, '.', ''), number_format($totalAmount, 2, '.', ''), number_format($totalQty, 2, '.', '')]);
 
 			} elseif ($viewBy === 'spec') {
 				// 按規格彙總
@@ -2051,7 +2047,7 @@ class Reports extends BaseController
 			$sheet->setCellValue('F' . $row, '總計');
 			$sheet->setCellValue('G' . $row, $totalQty);
 			$sheet->setCellValue('H' . $row, $totalAmount);
-			$sheet->setCellValue('I' . $row, $totalAmount);
+			$sheet->setCellValue('I' . $row, $totalQty);
 			$sheet->getStyle('F' . $row . ':I' . $row)
 				  ->getNumberFormat()->setFormatCode('#,##0.00');
 			$sheet->getStyle('A' . $row . ':I' . $row)->getFont()->setBold(true);
