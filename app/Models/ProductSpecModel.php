@@ -9,7 +9,7 @@ class ProductSpecModel extends BaseModel
     
     // ✅ 加入 school_id
     protected $allowedFields = [
-        'school_id', 'name', 'size', 'type', 'price', 'is_active', 'sort_order'
+        'school_id', 'name', 'size', 'type', 'price', 'allow_shipping', 'package_id', 'is_active', 'sort_order'
     ];
     protected $useTimestamps = true;
 
@@ -145,12 +145,14 @@ class ProductSpecModel extends BaseModel
 			->select('
 				ps.*,
 				sc.name as school_name,
+				pk.name as package_name,
 				(SELECT COUNT(*) FROM photo_specs psp 
 					WHERE psp.spec_id = ps.id AND psp.is_active = 1) as photo_usage_count,
 				(SELECT COUNT(*) FROM order_items oi 
 					WHERE oi.spec_id = ps.id) as order_usage_count
 			')
-			->join('schools sc', 'sc.id = ps.school_id', 'left');
+			->join('schools sc', 'sc.id = ps.school_id', 'left')
+			->join('packages pk', 'pk.id = ps.package_id', 'left');
 
 		// ============================================================
 		// 2. ✅ 搜尋（名稱、尺寸、類型）
@@ -378,6 +380,8 @@ class ProductSpecModel extends BaseModel
 				'size'        => $spec['size'],
 				'type'        => $spec['type'] ?? null,
 				'price'       => $spec['price'],
+				'allow_shipping' => (int) ($spec['allow_shipping'] ?? 0),
+				'package_id'  => !empty($spec['package_id']) ? (int) $spec['package_id'] : null,
 				'is_active'   => 1,
 				'sort_order'  => (int)($spec['sort_order'] ?? 0),
 				'is_default'  => (int)($spec['is_default'] ?? 0),
@@ -387,6 +391,14 @@ class ProductSpecModel extends BaseModel
 			];
 
 			if ($db->table($this->table)->insert($insert)) {
+				$newId = (int) $db->insertID();
+				$links = $db->table('product_spec_shipping')->where('spec_id', (int) $spec['id'])->get()->getResultArray();
+				foreach ($links as $link) {
+					$db->table('product_spec_shipping')->insert([
+						'spec_id' => $newId,
+						'shipping_option_id' => (int) $link['shipping_option_id'],
+					]);
+				}
 				$copied++;
 				$existingKeys[$key] = true;
 			} else {

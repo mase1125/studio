@@ -624,7 +624,7 @@
 <?= $this->section('content') ?>
 
 <?php
-// ✅ 分組：套餐相片、套餐價格、加購項目（保留購物車 key）
+// 分組：套餐相片、套餐價格、單張（保留購物車 key）
 $packageItems = $package_items ?? [];
 $packageFees  = $package_fees ?? [];
 $extraItems   = $extra_items ?? [];
@@ -784,12 +784,12 @@ $extraItems   = $extra_items ?? [];
                 <?php endif; ?>
                 
                 <!-- ============================================================
-                     ✅ 加購項目
+                     單張
                 ============================================================ -->
                 <?php if (!empty($extraItems)): ?>
                 <tr class="cart-group-header extra">
                     <td colspan="5">
-                        <i class="fas fa-plus-circle"></i> <?= t('cart.extra_items', '加購項目') ?>
+                        <i class="fas fa-plus-circle"></i> <?= t('cart.extra_items', '單張') ?>
                         <span class="group-count">(<?= t('cart.count_items', '{count} 項', ['{count}' => (string) count($extraItems)]) ?>)</span>
                     </td>
                 </tr>

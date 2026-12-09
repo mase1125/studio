@@ -602,6 +602,29 @@
 						<?php endif; ?>
 					</span>
 				</div>
+                <?php if (!empty($order['shipping_option_name']) || !empty($order['ship_address'])): ?>
+                <div class="info-item">
+                    <span class="label"><?= t('orders.shipping_method', '郵寄方式') ?></span>
+                    <span class="value">
+                        <i class="fas fa-truck"></i>
+                        <?= esc($order['shipping_option_name'] ?? '-') ?>
+                        <?php if ((float) ($order['shipping_fee'] ?? 0) > 0): ?>
+                            (HK$<?= number_format((float) $order['shipping_fee'], 2) ?>)
+                        <?php endif; ?>
+                    </span>
+                </div>
+                <div class="info-item" style="grid-column:1/-1;">
+                    <span class="label"><?= t('orders.shipping_address', '郵寄地址') ?></span>
+                    <span class="value">
+                        <?= esc($order['ship_name'] ?? '') ?>
+                        <?php if (!empty($order['ship_phone'])): ?>
+                            <span style="color:var(--text-light); font-weight:400;">(<?= esc($order['ship_phone']) ?>)</span>
+                        <?php endif; ?>
+                        <br>
+                        <?= nl2br(esc($order['ship_address'] ?? '')) ?>
+                    </span>
+                </div>
+                <?php endif; ?>
             </div>
             
             <!-- 訂單項目 -->

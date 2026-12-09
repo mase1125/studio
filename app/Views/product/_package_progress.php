@@ -1,142 +1,100 @@
 <?php
-/**
- * Shared live counter for every available package.
- * Started-but-incomplete packages block checkout until their quota is filled.
- */
 $groups = $package_progress ?? [];
 if (empty($groups)) {
     return;
 }
+$group = reset($groups);
+$lines = $group['lines'] ?? null;
+$packages = $group['packages'] ?? ($available_packages ?? []);
+$selectedId = (int) ($group['package_id'] ?? 0);
+$complete = !empty($group['is_complete']);
+$blocking = !empty($group['blocking']);
 ?>
-<div class="auto-package-progress-list">
-    <?php foreach ($groups as $group): ?>
-        <?php
-        $limit    = max(1, (int) ($group['limit'] ?? 1));
-        $selected = (int) ($group['selected'] ?? 0);
-        $remaining = (int) ($group['remaining'] ?? max(0, $limit - $selected));
-        $complete = !empty($group['is_complete']);
-        $blocking = !empty($group['blocking']);
-        $percent  = min(100, (int) round(($selected / $limit) * 100));
-        if ($selected === 0 && !$complete) {
-            continue;
-        }
-        ?>
-        <div class="auto-package-progress <?= $complete ? 'complete' : '' ?> <?= $blocking ? 'blocking' : '' ?>"
-             data-package-id="<?= (int) ($group['package_id'] ?? 0) ?>">
-            <div class="app-head">
-                <span class="app-title"><i class="fas fa-gift"></i> <?= esc($group['title'] ?? t('cart.package', '套餐')) ?></span>
-                <span class="app-price">$<?= number_format((float) ($group['price'] ?? 0), 2) ?></span>
-            </div>
-            <div class="app-track">
-                <div class="app-fill" style="width: <?= $percent ?>%;"></div>
-            </div>
-            <div class="app-meta">
-                <?= t('cart.selected', '已選 {selected}/{limit} {unit}', [
-                    '{selected}' => (string) $selected,
-                    '{limit}' => (string) $limit,
-                    '{unit}' => t('catalog.photos', '張'),
-                ]) ?>
-                <?php if (!$complete && $remaining > 0): ?>
-                    · <?= t('cart.short', '還差 {count} {unit}', [
-                        '{count}' => (string) $remaining,
-                        '{unit}' => t('catalog.photos', '張'),
-                    ]) ?>
-                <?php elseif ($complete): ?>
-                    · <?= t('cart.reached', '套餐優惠已達標！') ?>
-                    <?php if ((int) ($group['extra'] ?? 0) > 0): ?>
-                        · <?= t('cart.over_limit', '超出套餐張數，超出部分按單張計價') ?>
-                    <?php endif; ?>
+<div class="pkg-board <?= $complete ? 'is-complete' : '' ?> <?= $blocking ? 'is-blocking' : '' ?>">
+    <?php if (count($packages) > 1): ?>
+    <form method="post" action="<?= base_url('product/set-package') ?>" class="pkg-switch">
+        <?= csrf_field() ?>
+        <?php foreach ($packages as $package): ?>
+            <?php $pid = (int) ($package['id'] ?? 0); ?>
+            <button type="submit" name="package_id" value="<?= $pid ?>" class="<?= $pid === $selectedId ? 'on' : '' ?>">
+                <?= esc(package_display_name($package)) ?>
+            </button>
+        <?php endforeach; ?>
+    </form>
+    <?php endif; ?>
+
+    <div class="pkg-head">
+        <strong><i class="fas fa-gift"></i> <?= esc($group['title'] ?? '') ?></strong>
+        <span class="pkg-price">$<?= number_format((float) ($group['price'] ?? 0), 0) ?></span>
+        <span class="pkg-state"><?= $complete ? '已完成' : ($blocking ? '未完成，未能結帳' : '未開始') ?></span>
+    </div>
+
+    <?php if (is_array($lines)): ?>
+    <ul class="pkg-lines">
+        <?php foreach ($lines as $line): ?>
+            <?php
+            $done = !empty($line['complete']);
+            $typeId = (int) ($line['photo_type_id'] ?? 0);
+            $href = base_url('product') . ($typeId > 0 ? ('?category=' . $typeId) : '');
+            ?>
+            <li class="<?= $done ? 'done' : 'todo' ?>">
+                <a href="<?= esc($href) ?>"><?= esc($line['name'] ?? '') ?></a>
+                <span class="pkg-count"><?= (int) ($line['selected'] ?? 0) ?>/<?= (int) ($line['limit'] ?? 0) ?> <?= $done ? '已完成' : '未完成' ?></span>
+                <?php if (!empty($line['photos'])): ?>
+                <span class="pkg-thumbs">
+                    <?php foreach ($line['photos'] as $shot): ?>
+                        <?php if (($shot['filename'] ?? '') === '') continue; ?>
+                        <a href="<?= base_url('product/detail/' . (int) ($shot['id'] ?? 0)) ?>" title="<?= esc($shot['photo_no'] ?? '') ?>">
+                            <img src="<?= base_url('uploads/photos/thumb_' . $shot['filename']) ?>" alt="">
+                        </a>
+                    <?php endforeach; ?>
+                </span>
                 <?php endif; ?>
-            </div>
-            <div class="app-counter">
-                <?php if ($selected === 0): ?>
-                    <?= t('cart.counter_start', '請選購 {limit} 張相片以完成套餐。', [
-                        '{limit}' => (string) $limit,
-                    ]) ?>
-                <?php elseif (!$complete): ?>
-                    <?= t('cart.counter', '您已選 {selected}/{limit} 張相片，請再選 {remaining} 張以完成套餐。', [
-                        '{selected}'  => (string) $selected,
-                        '{limit}'     => (string) $limit,
-                        '{remaining}' => (string) $remaining,
-                    ]) ?>
-                <?php else: ?>
-                    <?= t('cart.counter_complete', '您已選 {limit}/{limit} 張相片，套餐優惠已生效。', [
-                        '{limit}' => (string) $limit,
-                    ]) ?>
-                <?php endif; ?>
-            </div>
-        </div>
-    <?php endforeach; ?>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+    <p class="pkg-hint">數量是計每個規格格。同一張相片可以再選其他規格，也可以再選同一個規格，直到該格滿額；滿了之後按單張計價。</p>
+    <details class="pkg-more">
+        <summary>套餐內容與加購</summary>
+        <ul>
+            <?php foreach ($lines as $line): ?>
+                <li><?= (int) ($line['limit'] ?? 0) ?> × <?= esc($line['name'] ?? '') ?></li>
+            <?php endforeach; ?>
+        </ul>
+        <p class="pkg-addon">加購：名額已滿、同一張再選，或規格不符合上面項目的，按該規格單張價格計算，不計入套餐。</p>
+        <?php foreach ($group['addons'] ?? [] as $addon): ?>
+            <?php if ($addon !== ''): ?><p class="pkg-addon"><?= esc($addon) ?></p><?php endif; ?>
+        <?php endforeach; ?>
+    </details>
+    <?php else: ?>
+    <div class="pkg-legacy">
+        已選 <?= (int) ($group['selected'] ?? 0) ?>/<?= (int) ($group['limit'] ?? 0) ?> 張
+        <?php if ($blocking): ?> · 還差 <?= (int) ($group['remaining'] ?? 0) ?> 張<?php endif; ?>
+    </div>
+    <?php endif; ?>
 </div>
 <style>
-.auto-package-progress-list {
-    display: grid;
-    gap: 8px;
-}
-.auto-package-progress {
-    border: 1px solid #ffe0c2;
-    background: #fffaf4;
-    border-radius: 10px;
-    padding: 10px 14px;
-    font-size: 13px;
-    color: #7c3a00;
-}
-.auto-package-progress.complete {
-    border-color: #b7e4c7;
-    background: #f0fff4;
-    color: #166534;
-}
-.auto-package-progress.blocking {
-    border-color: #f59e0b;
-    background: #fffbeb;
-    color: #92400e;
-}
-.auto-package-progress .app-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 6px;
-}
-.auto-package-progress .app-title {
-    font-weight: 700;
-}
-.auto-package-progress .app-price {
-    color: #f26522;
-    font-weight: 700;
-    white-space: nowrap;
-}
-.auto-package-progress.complete .app-price {
-    color: #15803d;
-}
-.auto-package-progress .app-track {
-    height: 6px;
-    border-radius: 999px;
-    background: #ffe8d1;
-    overflow: hidden;
-    margin-bottom: 6px;
-}
-.auto-package-progress.complete .app-track {
-    background: #d9f2e3;
-}
-.auto-package-progress .app-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: #f26522;
-    transition: width .2s ease;
-}
-.auto-package-progress.complete .app-fill {
-    background: #28a745;
-}
-.auto-package-progress .app-meta {
-    line-height: 1.5;
-}
-.auto-package-progress .app-counter {
-    margin-top: 4px;
-    font-weight: 600;
-    line-height: 1.5;
-}
-.auto-package-progress.blocking .app-counter {
-    color: #b45309;
-}
+.pkg-board { border:1px solid #fed7aa; background:#fffaf4; border-radius:12px; padding:12px 14px; margin:0 0 16px; color:#7c2d12; }
+.pkg-board.is-complete { border-color:#86efac; background:#f0fdf4; color:#166534; }
+.pkg-board.is-blocking { border-color:#f59e0b; background:#fffbeb; color:#92400e; }
+.pkg-switch { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.pkg-switch button { border:1px solid #fdba74; background:#fff; color:#9a3412; border-radius:999px; padding:6px 14px; cursor:pointer; font-weight:600; }
+.pkg-switch button.on { background:#f26522; color:#fff; border-color:#f26522; }
+.pkg-head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+.pkg-head strong { font-size:16px; }
+.pkg-price { font-weight:700; color:#f26522; }
+.pkg-state { margin-left:auto; font-size:13px; font-weight:700; }
+.pkg-lines { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.pkg-lines li { display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:rgba(255,255,255,.72); border-radius:8px; padding:6px 8px; }
+.pkg-lines a { font-weight:700; color:inherit; text-decoration:none; }
+.pkg-lines .done .pkg-count { color:#15803d; }
+.pkg-lines .todo .pkg-count { color:#c2410c; }
+.pkg-count { font-size:13px; font-weight:700; }
+.pkg-thumbs { display:flex; gap:4px; margin-left:auto; }
+.pkg-thumbs img { width:36px; height:36px; object-fit:cover; border-radius:4px; background:#fff; }
+.pkg-hint { margin:8px 0 0; font-size:12px; }
+.pkg-more { margin-top:8px; }
+.pkg-more summary { cursor:pointer; font-weight:700; }
+.pkg-more ul { margin:8px 0; padding-left:18px; }
+.pkg-addon { margin:0 0 6px; font-size:13px; }
 </style>

@@ -316,6 +316,192 @@
     }
 
     /* ============================================================
+        郵寄選項
+    ============================================================ */
+    .shipping-section {
+        margin-bottom: 18px;
+        padding: 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #f8fafc 0%, #fff7ed 100%);
+    }
+
+    .shipping-section-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .shipping-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: #ffedd5;
+        color: #ea580c;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        font-size: 15px;
+    }
+
+    .shipping-title {
+        display: block;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--checkout-text);
+        line-height: 1.35;
+        margin: 0;
+        cursor: pointer;
+    }
+
+    .shipping-hint {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--checkout-text-light);
+        line-height: 1.5;
+    }
+
+    .shipping-section select.shipping-select {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        background: #fff;
+        font-size: 14px;
+        color: var(--checkout-text);
+    }
+
+    /* nice-select 會將原生 select 隱藏並產生自訂下拉，這裡統一外觀 */
+    .shipping-section .nice-select {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 42px 10px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        background: #fff;
+        color: var(--checkout-text);
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1.4;
+        display: flex;
+        align-items: center;
+        float: none;
+        white-space: normal;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .shipping-section .nice-select:hover,
+    .shipping-section .nice-select.open,
+    .shipping-section .nice-select:focus {
+        border-color: var(--checkout-primary);
+        box-shadow: 0 0 0 3px rgba(232, 138, 42, 0.12);
+    }
+
+    .shipping-section .nice-select::after {
+        right: 17px;
+        top: 50%;
+        margin-top: -5px;
+        height: 8px;
+        width: 8px;
+        border-color: #64748b;
+    }
+
+    .shipping-section .nice-select.open::after {
+        border-color: var(--checkout-primary);
+    }
+
+    .shipping-section .nice-select .current {
+        color: var(--checkout-text);
+        font-weight: 500;
+        white-space: normal;
+        overflow: visible;
+    }
+
+    .shipping-section .nice-select .list {
+        left: 0;
+        right: auto;
+        width: 100%;
+        min-width: 100%;
+        margin-top: 6px;
+        padding: 6px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: #fff;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+        max-height: 260px;
+        overflow-y: auto;
+        z-index: 30;
+    }
+
+    .shipping-section .nice-select .option {
+        padding: 9px 10px;
+        border-radius: 6px;
+        font-size: 14px;
+        line-height: 1.45;
+        min-height: 0;
+        white-space: normal;
+        color: #334155;
+    }
+
+    .shipping-section .nice-select .option:hover,
+    .shipping-section .nice-select .option.focus,
+    .shipping-section .nice-select .option.selected.focus {
+        background: #fff7ed;
+        color: #c2410c;
+    }
+
+    .shipping-address-fields {
+        display: none;
+        margin-top: 14px;
+        padding-top: 14px;
+        border-top: 1px dashed #dbe3ec;
+    }
+
+    .shipping-field-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+    .shipping-field label {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #334155;
+    }
+
+    .shipping-field .required {
+        color: #dc2626;
+    }
+
+    .shipping-input {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        background: #fff;
+        color: var(--checkout-text);
+        font-size: 14px;
+        line-height: 1.4;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .shipping-input:focus {
+        outline: none;
+        border-color: var(--checkout-primary);
+        box-shadow: 0 0 0 3px rgba(232, 138, 42, 0.12);
+    }
+
+    .shipping-field textarea.shipping-input {
+        min-height: 76px;
+        resize: vertical;
+    }
+
+    /* ============================================================
         右側 - 付款方式
     ============================================================ */
     .payment-section .payment-info {
@@ -671,6 +857,15 @@
             display: none;
         }
 
+        .shipping-field-grid {
+            grid-template-columns: 1fr;
+            gap: 0;
+        }
+
+        .shipping-field-grid .shipping-field + .shipping-field {
+            margin-top: 12px;
+        }
+
         .order-summary .student-badge {
             flex-direction: column;
             text-align: center;
@@ -815,9 +1010,13 @@
                         <span><?= t('orders.subtotal', '小計') ?></span>
                         <span>$<?= number_format($total, 2) ?></span>
                     </div>
+                    <div class="total-row" id="shippingFeeRow" style="display:none;">
+                        <span><?= t('orders.shipping_fee', '運費') ?></span>
+                        <span id="shippingFeeAmount">$0.00</span>
+                    </div>
                     <div class="total-row grand">
                         <span><?= t('orders.grand', '總計') ?></span>
-                        <span class="amount">$<?= number_format($total, 2) ?></span>
+                        <span class="amount" data-base="<?= number_format($total, 2, '.', '') ?>">$<?= number_format($total, 2) ?></span>
                     </div>
                 </div>
             </div>
@@ -845,6 +1044,60 @@
 
                 <form id="checkout-form" action="<?= base_url('product/process-order') ?>" method="post">
                     <?= csrf_field() ?>
+
+                    <?php if (!empty($shipping_options)): ?>
+                    <!-- 郵寄選項 -->
+                    <div class="shipping-section">
+                        <div class="shipping-section-head">
+                            <span class="shipping-icon"><i class="fas fa-truck"></i></span>
+                            <div>
+                                <label for="shippingOption" class="shipping-title">
+                                    <?= t('checkout.shipping', '郵寄選項') ?>
+                                </label>
+                                <p class="shipping-hint">
+                                    <?= t('checkout.shipping_hint', '如需郵寄，請選擇順豐選項並填寫收件資料') ?>
+                                </p>
+                            </div>
+                        </div>
+
+                        <select name="shipping_option_id" id="shippingOption" class="shipping-select">
+                            <option value=""><?= t('checkout.shipping_none', '不選（不需要郵寄）') ?></option>
+                            <?php foreach ($shipping_options as $option): ?>
+                                <option value="<?= (int) $option['id'] ?>"
+                                        data-price="<?= (float) $option['price'] ?>"
+                                        <?= (string) old('shipping_option_id') === (string) $option['id'] ? 'selected' : '' ?>>
+                                    <?= esc($option['name']) ?><?= (float) $option['price'] > 0 ? ' (+HK$' . number_format((float) $option['price'], 2) . ')' : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+
+                        <div id="shippingAddressFields" class="shipping-address-fields">
+                            <div class="shipping-field-grid">
+                                <div class="shipping-field">
+                                    <label for="shipName">
+                                        <?= t('checkout.ship_name', '收件人') ?> <span class="required">*</span>
+                                    </label>
+                                    <input type="text" name="ship_name" id="shipName" class="shipping-input"
+                                           maxlength="80" value="<?= esc(old('ship_name')) ?>">
+                                </div>
+                                <div class="shipping-field">
+                                    <label for="shipPhone">
+                                        <?= t('checkout.ship_phone', '聯絡電話') ?> <span class="required">*</span>
+                                    </label>
+                                    <input type="tel" name="ship_phone" id="shipPhone" class="shipping-input"
+                                           maxlength="40" value="<?= esc(old('ship_phone')) ?>">
+                                </div>
+                            </div>
+                            <div class="shipping-field">
+                                <label for="shipAddress">
+                                    <?= t('checkout.ship_address', '郵寄地址') ?> <span class="required">*</span>
+                                </label>
+                                <textarea name="ship_address" id="shipAddress" class="shipping-input"
+                                          rows="2" maxlength="255"><?= esc(old('ship_address')) ?></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
 
                     <!-- 付款方式選項 -->
                     <div class="payment-methods">
@@ -933,6 +1186,57 @@ document.addEventListener('DOMContentLoaded', function() {
     const submitBtn = document.getElementById('checkoutBtn');
     const btnText = document.getElementById('btnText');
     const btnArrow = document.getElementById('btnArrow');
+
+    // ============================================================
+    // 郵寄選項 - 選了才顯示地址，並更新總額
+    // ============================================================
+    const shippingSelect = document.getElementById('shippingOption');
+    const shippingFields = document.getElementById('shippingAddressFields');
+    const shippingInputs = ['shipName', 'shipPhone', 'shipAddress']
+        .map(id => document.getElementById(id))
+        .filter(Boolean);
+    const grandAmount = document.querySelector('.order-total .grand .amount');
+    const baseTotal = grandAmount ? parseFloat(grandAmount.dataset.base || '0') : 0;
+    const shippingFeeRow = document.getElementById('shippingFeeRow');
+    const shippingFeeAmount = document.getElementById('shippingFeeAmount');
+
+    function updateShippingUI() {
+        if (!shippingSelect) {
+            return;
+        }
+
+        const selected = shippingSelect.options[shippingSelect.selectedIndex];
+        const fee = parseFloat(selected?.dataset.price || '0') || 0;
+        const hasShipping = shippingSelect.value !== '';
+
+        if (shippingFields) {
+            shippingFields.style.display = hasShipping ? 'block' : 'none';
+        }
+        shippingInputs.forEach(function(input) {
+            input.required = hasShipping;
+        });
+
+        if (grandAmount) {
+            grandAmount.textContent = '$' + (baseTotal + fee).toFixed(2);
+        }
+        if (shippingFeeRow) {
+            shippingFeeRow.style.display = fee > 0 ? '' : 'none';
+        }
+        if (shippingFeeAmount) {
+            shippingFeeAmount.textContent = '$' + fee.toFixed(2);
+        }
+    }
+
+    // nice-select 用 jQuery trigger('change')，原生 addEventListener 收不到，
+    // 所以優先使用 jQuery 綁定，確保揀選後地址欄即時顯示。
+    if (shippingSelect) {
+        if (window.jQuery) {
+            window.jQuery(shippingSelect).on('change', updateShippingUI);
+        } else {
+            shippingSelect.addEventListener('change', updateShippingUI);
+        }
+    }
+    updateShippingUI();
 
     // ============================================================
     // 付款方式切換 - 更新按鈕文字

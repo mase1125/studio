@@ -60,6 +60,7 @@ $routes->group('product', ['filter' => 'login'], function($routes) {
     $routes->get('/', 'Product::index');
     $routes->get('detail/(:num)', 'Product::detail/$1');
     $routes->post('add-to-cart', 'Product::addToCart');
+    $routes->post('set-package', 'Product::setPackage');
     $routes->get('cart', 'Product::cart');
     $routes->post('remove-from-cart', 'Product::removeFromCart');
     $routes->post('update-cart', 'Product::updateCart');
@@ -131,6 +132,7 @@ $routes->group('admin', ['filter' => 'admin', 'namespace' => 'App\Controllers\Ad
 	$routes->post('photos/bulk-update-class', 'Photos::bulkUpdateClass');  
     $routes->post('photos/bulk-update-year', 'Photos::bulkUpdateYear');   
 	$routes->post('photos/bulk-update-type', 'Photos::bulkUpdateType');
+	$routes->post('photos/bulk-update-photo-type', 'Photos::bulkUpdatePhotoType');
 	$routes->get('photos/get-filtered-ids', 'Photos::getFilteredIds');
 	
     $routes->post('photos/regenerate-thumbnail/(:num)', 'Photos::regenerateThumbnail/$1');
@@ -188,6 +190,11 @@ $routes->group('admin', ['filter' => 'admin', 'namespace' => 'App\Controllers\Ad
     $routes->post('packages/save', 'Packages::save');
     $routes->post('packages/delete/(:num)', 'Packages::delete/$1');
     $routes->post('packages/toggle/(:num)', 'Packages::toggle/$1');
+
+    // 郵寄選項（順豐到付、順豐包郵，可再增加）
+    $routes->get('shipping-options', 'ShippingOptions::index');
+    $routes->post('shipping-options/save', 'ShippingOptions::save');
+    $routes->post('shipping-options/delete/(:num)', 'ShippingOptions::delete/$1');
 
     // 學校管理
     $routes->get('schools', 'Schools::index');

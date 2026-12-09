@@ -1062,6 +1062,8 @@ $filterSuffix = $filterQuery ? '?' . $filterQuery : '';
                     <th width="38"><input type="checkbox" class="form-check-input" id="selectAll"></th>
                     <th width="56">縮圖</th>
                     <th class="sortable" data-sort="photo_no">相片資訊 <i class="fas fa-sort"></i></th>
+                    <th>相片分類</th>
+                    <th>規格</th>
                     <th class="sortable" data-sort="class_name">班別 <i class="fas fa-sort"></i></th>
                     <th class="sortable" data-sort="academic_year_id">學年 <i class="fas fa-sort"></i></th>
                     <th>類型</th>
@@ -1099,13 +1101,35 @@ $filterSuffix = $filterQuery ? '?' . $filterQuery : '';
                             <?php elseif (!empty($photo['is_package_photo'])): ?>
                             <span class="badge-type package" style="font-size:12px; padding:0 8px;">套餐</span>
                             <?php endif; ?>
-                            <?php if ((int)($photo['spec_count'] ?? 0) === 0): ?>
-                            <span class="badge-type" style="font-size:12px; padding:0 8px; background:#fff7ed; color:#c2410c; border:1px solid #fdba74;">未選規格</span>
-                            <?php endif; ?>
                         </div>
                         <span class="photo-sub">
                             <?= esc($photo['title'] ?? '無標題') ?>
                         </span>
+                    </td>
+                    <td>
+                        <?php
+                        $photoTypeName = '';
+                        foreach ($photo_types ?? [] as $photoType) {
+                            if ((int) ($photoType['id'] ?? 0) === (int) ($photo['photo_type_id'] ?? 0)) {
+                                $photoTypeName = (string) ($photoType['name'] ?? '');
+                                break;
+                            }
+                        }
+                        ?>
+                        <?php if ($photoTypeName !== ''): ?>
+                        <span class="badge-type package"><?= esc($photoTypeName) ?></span>
+                        <?php else: ?>
+                        <span class="badge-type none">單張</span>
+                        <?php endif; ?>
+                    </td>
+                    <td style="max-width:220px;">
+                        <?php if (empty($photo['spec_labels'])): ?>
+                        <span class="badge-type" style="background:#fff7ed; color:#c2410c; border:1px solid #fdba74;">未選規格</span>
+                        <?php else: ?>
+                            <?php foreach ($photo['spec_labels'] as $specLabel): ?>
+                            <span class="badge-type class"><?= esc($specLabel) ?></span>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </td>
                     <td>
 						<?php 
@@ -1580,6 +1604,47 @@ $filterSuffix = $filterQuery ? '?' . $filterQuery : '';
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" style="border-radius:8px;">取消</button>
                 <button type="button" class="btn btn-primary" onclick="confirmBulkType()" 
                         style="border-radius:8px; background:var(--primary); border-color:var(--primary);">
+                    <i class="fas fa-check"></i> 確認
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+    批次指定相片分類（套餐／單張）
+============================================================ -->
+<div class="modal fade" id="photoCategoryModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header" style="background:linear-gradient(135deg,#fff8f0,#fff0e0);">
+                <h5 class="modal-title">
+                    <i class="fas fa-gift" style="color:#e88a2a;"></i>
+                    批次指定相片分類
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex flex-column gap-2">
+                    <label class="class-checkbox-item" style="justify-content:flex-start;">
+                        <input type="radio" name="bulkPhotoCategory" value="0" checked>
+                        <span>單張（不入套餐）</span>
+                    </label>
+                    <?php foreach ($photo_types ?? [] as $type): ?>
+                    <label class="class-checkbox-item" style="justify-content:flex-start;">
+                        <input type="radio" name="bulkPhotoCategory" value="<?= (int) $type['id'] ?>">
+                        <span><?= esc($type['name']) ?></span>
+                    </label>
+                    <?php endforeach; ?>
+                </div>
+                <div class="alert alert-light mt-3 mb-0" style="border-radius:8px; font-size:13px; background:#f8fafc; border:1px solid #eef2f6;">
+                    已選 <strong id="photoCategorySelectedCount">0</strong> 張。選了套餐使用的分類才會計入套餐，選「單張」就只按規格價錢賣。
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" style="border-radius:8px;">取消</button>
+                <button type="button" class="btn btn-primary" onclick="confirmPhotoCategory()"
+                        style="border-radius:8px; background:#e88a2a; border-color:#e88a2a;">
                     <i class="fas fa-check"></i> 確認
                 </button>
             </div>
@@ -2470,6 +2535,47 @@ function confirmBulkType() {
         } else {
             toast('error', data.message || '更新失敗');
         }
+    })
+    .catch(() => toast('error', '網路錯誤，請稍後再試'));
+}
+
+// ============================================================
+// 批次指定相片分類
+// ============================================================
+let photoCategoryModalInstance = null;
+
+function openPhotoCategoryModal() {
+    if (selectedIds.length === 0) {
+        toast('warning', '請先選擇相片');
+        return;
+    }
+    document.getElementById('photoCategorySelectedCount').textContent = selectedIds.length;
+    const first = document.querySelector('input[name="bulkPhotoCategory"][value="0"]');
+    if (first) first.checked = true;
+    photoCategoryModalInstance = new bootstrap.Modal(document.getElementById('photoCategoryModal'));
+    photoCategoryModalInstance.show();
+}
+
+function confirmPhotoCategory() {
+    const picked = document.querySelector('input[name="bulkPhotoCategory"]:checked');
+    if (!picked) {
+        toast('warning', '請選擇相片分類');
+        return;
+    }
+    fetch('<?= base_url("admin/photos/bulk-update-photo-type") ?>', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ photo_ids: selectedIds, photo_type_id: Number(picked.value) })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            photoCategoryModalInstance?.hide();
+            toast('success', data.message);
+            setTimeout(() => location.reload(), 800);
+            return;
+        }
+        toast('error', data.message || '操作失敗');
     })
     .catch(() => toast('error', '網路錯誤，請稍後再試'));
 }

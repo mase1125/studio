@@ -78,6 +78,41 @@ class Specs extends BaseController
 
 		// ✅ 學校選項
 		$schools = $schoolModel->getOptions();
+		$db = \Config\Database::connect();
+		$packages = $db
+			->table('packages')
+			->select('packages.id, packages.name, packages.school_id, packages.is_active, schools.name AS school_name')
+			->join('schools', 'schools.id = packages.school_id', 'left')
+			->orderBy('packages.sort_order', 'ASC')
+			->orderBy('packages.id', 'ASC')
+			->get()
+			->getResultArray();
+		$shippingOptions = $db->table('shipping_options so')
+			->select('so.id, so.name, so.price, so.school_id, sc.name AS school_name')
+			->join('schools sc', 'sc.id = so.school_id', 'left')
+			->where('so.is_active', 1)
+			->orderBy('so.sort_order', 'ASC')
+			->orderBy('so.id', 'ASC')
+			->get()
+			->getResultArray();
+		$specIds = array_map('intval', array_column($specs, 'id'));
+		$shippingNames = [];
+		if ($specIds !== []) {
+			$links = $db->table('product_spec_shipping pss')
+				->select('pss.spec_id, so.name')
+				->join('shipping_options so', 'so.id = pss.shipping_option_id')
+				->whereIn('pss.spec_id', $specIds)
+				->orderBy('so.sort_order', 'ASC')
+				->get()
+				->getResultArray();
+			foreach ($links as $link) {
+				$shippingNames[(int) $link['spec_id']][] = $link['name'];
+			}
+		}
+		foreach ($specs as &$specRow) {
+			$specRow['shipping_names'] = $shippingNames[(int) $specRow['id']] ?? [];
+		}
+		unset($specRow);
 
 		// ✅ 自訂尺寸（原有功能）
 		$customSizes = $this->getCustomSizes($specModel);
@@ -116,6 +151,8 @@ class Specs extends BaseController
 			'page_title'      => '產品規格管理',
 			'specs'           => $specs,
 			'schools'         => $schools,
+			'packages'        => $packages,
+			'shipping_options'=> $shippingOptions,
 			'selected_school' => $schoolId,
 			'customSizes'     => $customSizes,
 			'years'           => [],
@@ -235,6 +272,8 @@ class Specs extends BaseController
                 'size'       => $size,
                 'type'       => $this->request->getPost('type') ?: '基本',
                 'price'      => (float)$this->request->getPost('price'),
+                'allow_shipping' => 0,
+                'package_id' => null,
                 'sort_order' => (int)($this->request->getPost('sort_order') ?? 0),
                 'is_active'  => 1,
             ];
@@ -242,9 +281,12 @@ class Specs extends BaseController
             $id = $specModel->insert($data);
 
             if ($id) {
+                $ignoredShipping = $this->syncSpecShipping((int) $id, null);
                return $this->response->setJSON([
 					'success' => true,
-					'message' => '規格已新增',
+					'message' => $ignoredShipping
+                        ? '規格已新增。郵寄只限套餐，未選所屬套餐所以沒有套用郵寄選項'
+                        : '規格已新增',
 					'data'    => [
 						'spec' => $specModel->find($id),
 						'school_id' => $this->request->getPost('school_id') ?: null,   // ✅ 新增
@@ -323,9 +365,13 @@ class Specs extends BaseController
             $result = $specModel->update($id, $data);
 
             if ($result) {
+                $storedPackageId = !empty($spec['package_id']) ? (int) $spec['package_id'] : null;
+                $ignoredShipping = $this->syncSpecShipping((int) $id, $storedPackageId);
                 return $this->response->setJSON([
                     'success' => true,
-                    'message' => '規格已更新',
+                    'message' => $ignoredShipping
+                        ? '規格已更新。郵寄只限套餐，未選所屬套餐所以沒有套用郵寄選項'
+                        : '規格已更新',
                     'data'    => ['spec' => $specModel->find($id)]
                 ]);
             }
@@ -437,9 +483,13 @@ class Specs extends BaseController
                 if ($spec) {
                     unset($spec['id']);
                     $spec['name'] = $spec['name'] . ' (複製)';
+                    // Package membership is assigned only in 套餐管理.
+                    $spec['package_id'] = null;
                     $spec['created_at'] = date('Y-m-d H:i:s');
                     $spec['updated_at'] = date('Y-m-d H:i:s');
-                    if ($specModel->insert($spec)) {
+                    $newId = $specModel->insert($spec);
+                    if ($newId) {
+                        $this->copySpecShipping((int) $id, (int) $newId);
                         $success++;
                     }
                 }
@@ -551,6 +601,24 @@ class Specs extends BaseController
 	// ============================================================
 	// ✅ 取得單一規格（編輯 Modal 用）
 	// ============================================================
+    /**
+     * Empty means the spec is sold by itself. A positive id must be a real package.
+     */
+    protected function postedPackageId(): ?int
+    {
+        $packageId = (int) ($this->request->getPost('package_id') ?? 0);
+        if ($packageId <= 0) {
+            return null;
+        }
+
+        $package = \Config\Database::connect()->table('packages')->where('id', $packageId)->get()->getRowArray();
+        if (!$package) {
+            throw new \RuntimeException('所屬套餐不存在');
+        }
+
+        return $packageId;
+    }
+
 	public function get($id)
 	{
 		if (!session()->get('is_admin')) {
@@ -564,6 +632,63 @@ class Specs extends BaseController
 			return $this->jsonError('規格不存在');
 		}
 
+        $spec['shipping_option_ids'] = array_map(
+            'intval',
+            array_column(
+                \Config\Database::connect()->table('product_spec_shipping')->select('shipping_option_id')->where('spec_id', (int) $id)->get()->getResultArray(),
+                'shipping_option_id'
+            )
+        );
+
 		return $this->jsonSuccess($spec);
 	}
+
+    /**
+     * Checked shipping methods are stored on the spec. None checked is the default.
+     * Returns true when the admin ticked methods but the spec is not in a package.
+     */
+    protected function syncSpecShipping(int $specId, ?int $packageId): bool
+    {
+        $posted = $this->request->getPost('shipping_option_ids');
+        $postedIds = is_array($posted) ? array_values(array_unique(array_filter(array_map('intval', $posted)))) : [];
+        $db = \Config\Database::connect();
+        $db->table('product_spec_shipping')->where('spec_id', $specId)->delete();
+
+        if ($packageId === null || $postedIds === []) {
+            $db->table('product_specs')->where('id', $specId)->update(['allow_shipping' => 0]);
+            return $packageId === null && $postedIds !== [];
+        }
+
+        $valid = $db->table('shipping_options')
+            ->select('id')
+            ->whereIn('id', $postedIds)
+            ->where('is_active', 1)
+            ->get()
+            ->getResultArray();
+
+        foreach ($valid as $row) {
+            $db->table('product_spec_shipping')->insert([
+                'spec_id' => $specId,
+                'shipping_option_id' => (int) $row['id'],
+            ]);
+        }
+
+        $db->table('product_specs')->where('id', $specId)->update([
+            'allow_shipping' => $valid === [] ? 0 : 1,
+        ]);
+
+        return false;
+    }
+
+    protected function copySpecShipping(int $fromSpecId, int $toSpecId): void
+    {
+        $db = \Config\Database::connect();
+        $links = $db->table('product_spec_shipping')->where('spec_id', $fromSpecId)->get()->getResultArray();
+        foreach ($links as $link) {
+            $db->table('product_spec_shipping')->insert([
+                'spec_id' => $toSpecId,
+                'shipping_option_id' => (int) $link['shipping_option_id'],
+            ]);
+        }
+    }
 }

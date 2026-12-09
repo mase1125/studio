@@ -134,6 +134,28 @@
             <div class="value">$<?= number_format($order['paid_amount'], 2) ?></div>
         </div>
         <?php endif; ?>
+        <?php if (!empty($order['shipping_option_name']) || !empty($order['ship_address'])): ?>
+        <div class="info-box">
+            <div class="label">郵寄方式</div>
+            <div class="value">
+                <?= esc($order['shipping_option_name'] ?? '-') ?>
+                <?php if ((float) ($order['shipping_fee'] ?? 0) > 0): ?>
+                    (HK$<?= number_format((float) $order['shipping_fee'], 2) ?>)
+                <?php endif; ?>
+            </div>
+        </div>
+        <div class="info-box" style="grid-column:1/-1;">
+            <div class="label">郵寄地址</div>
+            <div class="value" style="font-weight:normal; font-size:14px;">
+                <?= esc($order['ship_name'] ?? '') ?>
+                <?php if (!empty($order['ship_phone'])): ?>
+                    （<?= esc($order['ship_phone']) ?>）
+                <?php endif; ?>
+                <br>
+                <?= nl2br(esc($order['ship_address'] ?? '')) ?>
+            </div>
+        </div>
+        <?php endif; ?>
         <?php if ($order['notes']): ?>
         <div class="info-box" style="grid-column:1/-1;">
             <div class="label">備註</div>

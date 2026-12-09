@@ -9,7 +9,9 @@ class OrderModel extends BaseModel
     protected $allowedFields = [
         'order_no', 'student_id', 'session_id', 'status',
         'total_amount', 'paid_amount', 'payment_method',
-        'payment_id', 'paid_at', 'notes'
+        'payment_id', 'paid_at', 'notes',
+        'shipping_option_id', 'shipping_option_name', 'shipping_fee',
+        'ship_name', 'ship_phone', 'ship_address'
     ];
     protected $useTimestamps = true;
 

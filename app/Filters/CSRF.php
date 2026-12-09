@@ -30,6 +30,7 @@ class CSRF extends BaseCSRF
         'admin/photos/bulk-update-class',
         'admin/photos/bulk-update-year',
         'admin/photos/bulk-update-type',
+        'admin/photos/bulk-update-photo-type',
         'admin/photos/bulk-update-specs',
         'admin/photos/bulk-sort',
         'admin/photos/bulk-delete',

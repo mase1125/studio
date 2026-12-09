@@ -221,6 +221,34 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
+        min-width: 0;
+    }
+    .form-field-span {
+        grid-column: 1 / -1;
+    }
+    .spec-shipping-options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+    }
+    .spec-shipping-options label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 500;
+        cursor: pointer;
+    }
+    .spec-shipping-options input {
+        width: auto;
+    }
+    .spec-shipping-help {
+        margin: 0 0 8px;
+        color: #64748b;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+    .spec-shipping-help a {
+        color: #e88a2a;
     }
     .form-field label {
         font-size: 12px;
@@ -246,6 +274,13 @@
         border-color: var(--primary);
         outline: none;
         box-shadow: 0 0 0 3px rgba(232, 138, 42, 0.1);
+    }
+    .spec-shipping-options input[type="checkbox"] {
+        width: auto;
+        flex: 0 0 auto;
+    }
+    .spec-shipping-options label {
+        white-space: nowrap;
     }
     .form-field .btn-add {
         padding: 9px 24px;
@@ -288,7 +323,7 @@
         background: #fff;
         border-radius: var(--radius);
         border: 1px solid var(--border);
-        overflow: hidden;
+        overflow-x: auto;
         box-shadow: var(--shadow-sm);
     }
     .specs-table-wrap table {
@@ -1033,6 +1068,33 @@
                    required>
         </div>
 
+        <div class="form-field form-field-span">
+            <label>所屬套餐</label>
+            <div id="specPackageDisplay" style="padding:8px 10px; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc; color:#475569; font-size:13px;">不屬套餐（單張計價）</div>
+            <p class="spec-shipping-help">只可在「<a href="<?= base_url('admin/packages') ?>">套餐管理</a>」設定規格屬於哪個套餐，這裡只供查看。</p>
+        </div>
+
+        <div class="form-field form-field-span">
+            <label>郵寄選項</label>
+            <p class="spec-shipping-help">預設不選。只限已選所屬套餐的規格。家長在付款時選了才要填收件地址。<a href="<?= base_url('admin/shipping-options') ?>">管理郵寄選項</a></p>
+            <?php if (empty($shipping_options)): ?>
+                <span style="color:#94a3b8; font-size:13px;">尚未有郵寄選項。</span>
+            <?php else: ?>
+            <div class="spec-shipping-options">
+                <?php foreach ($shipping_options as $option): ?>
+                <label>
+                    <input type="checkbox" name="shipping_option_ids[]" value="<?= (int) $option['id'] ?>">
+                    <span>
+                        <?= esc($option['name']) ?>
+                        <?php if ((float) $option['price'] > 0): ?>(+HK$<?= number_format((float) $option['price'], 2) ?>)<?php endif; ?>
+                        （<?= empty($option['school_id']) ? '全部學校' : esc($option['school_name'] ?? '學校') ?>）
+                    </span>
+                </label>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+        </div>
+
         <div class="form-field">
             <button type="submit" class="btn-add" id="btnAddSpec">
                 <i class="fas fa-plus"></i> 新增
@@ -1070,6 +1132,7 @@
                     <th width="50">ID</th>
                     <th>適用學校</th>
                     <th>規格名稱</th>
+                    <th>所屬套餐</th>
                     <th>尺寸</th>
                     <th>類型</th>
                     <th>價格</th>
@@ -1104,6 +1167,20 @@
                         <span style="font-weight:600; color:var(--text);">
                             <?= esc($spec['name']) ?>
                         </span>
+                        <?php if (!empty($spec['shipping_names'])): ?>
+                            <span class="badge" style="display:inline-block; margin-left:6px; padding:1px 8px; border-radius:10px; background:#e0f2fe; color:#0369a1; font-size:11px;">
+                                <i class="fas fa-truck"></i> <?= esc(implode('、', $spec['shipping_names'])) ?>
+                            </span>
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <?php if (!empty($spec['package_id'])): ?>
+                            <span class="badge" style="display:inline-block; padding:2px 8px; border-radius:10px; background:#fff0e0; color:#c2410c; font-size:12px; white-space:nowrap;">
+                                <?= esc($spec['package_name'] ?? ('套餐 #' . (int) $spec['package_id'])) ?>
+                            </span>
+                        <?php else: ?>
+                            <span style="color:#94a3b8; font-size:12px;">單張</span>
+                        <?php endif; ?>
                     </td>
                     <td><span class="badge-size"><?= esc($spec['size']) ?></span></td>
                     <td><span class="badge-type"><?= esc($spec['type'] ?? '基本') ?></span></td>
@@ -1275,6 +1352,30 @@
                     <label>價格 (HK$) <span class="required">*</span></label>
                     <input type="number" name="price" id="editSpecPrice" step="0.01" min="0" required>
                 </div>
+                <div class="form-field" style="margin-top:12px;">
+                    <label>所屬套餐</label>
+                    <div id="editSpecPackageDisplay" style="padding:8px 10px; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc; color:#475569; font-size:13px;">不屬套餐（單張計價）</div>
+                    <p class="spec-shipping-help">只可在「<a href="<?= base_url('admin/packages') ?>">套餐管理</a>」設定規格屬於哪個套餐，這裡只供查看。</p>
+                </div>
+                <div class="form-field" style="margin-top:12px;">
+                    <label>郵寄選項</label>
+                    <p class="spec-shipping-help">預設不選。只限已選所屬套餐的規格。<a href="<?= base_url('admin/shipping-options') ?>">管理郵寄選項</a></p>
+                    <?php if (empty($shipping_options)): ?>
+                        <span style="color:#94a3b8; font-size:13px;">尚未有郵寄選項。</span>
+                    <?php else: ?>
+                    <div class="spec-shipping-options">
+                        <?php foreach ($shipping_options as $option): ?>
+                        <label>
+                            <input type="checkbox" class="edit-shipping-option" name="shipping_option_ids[]" value="<?= (int) $option['id'] ?>">
+                            <span>
+                                <?= esc($option['name']) ?>
+                                <?php if ((float) $option['price'] > 0): ?>(+HK$<?= number_format((float) $option['price'], 2) ?>)<?php endif; ?>
+                            </span>
+                        </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline" onclick="closeEditModal()">取消</button>
@@ -1290,6 +1391,7 @@
 
 <?= $this->section('admin_scripts') ?>
 <script>
+const specPackageNames = <?= json_encode(array_column(array_map(static function ($p) { return ['id' => (int) $p['id'], 'name' => (string) $p['name']]; }, $packages ?? []), 'name', 'id'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
 // ============================================================
 // 狀態
 // ============================================================
@@ -1607,6 +1709,16 @@ function editSpec(id) {
             document.getElementById('editSpecSize').value = spec.size;
             document.getElementById('editSpecType').value = spec.type || '基本';
             document.getElementById('editSpecPrice').value = spec.price;
+            const editPackageDisplay = document.getElementById('editSpecPackageDisplay');
+            if (editPackageDisplay) {
+                const ownerId = Number(spec.package_id || 0);
+                const owner = specPackageNames[ownerId];
+                editPackageDisplay.textContent = ownerId > 0 ? ('所屬套餐：' + (owner || ('套餐 #' + ownerId))) : '不屬套餐（單張計價）';
+            }
+            const selectedShipping = (spec.shipping_option_ids || []).map(String);
+            document.querySelectorAll('.edit-shipping-option').forEach(function(input) {
+                input.checked = selectedShipping.includes(input.value);
+            });
 
             document.getElementById('editSpecModal').style.display = 'flex';
         } else {

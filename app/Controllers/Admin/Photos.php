@@ -149,9 +149,11 @@ class Photos extends BaseController
 
 		$photos = $result['photos'];
 		$photoOwnerNames = [];
+		$photoSpecLabels = [];
 		$listedPhotoIds = array_values(array_filter(array_map('intval', array_column($photos, 'id'))));
 		if ($listedPhotoIds !== []) {
-			$ownerRows = \Config\Database::connect()
+			$db = \Config\Database::connect();
+			$ownerRows = $db
 				->table('package_photos')
 				->select('package_photos.photo_id, packages.name AS package_name')
 				->join('packages', 'packages.id = package_photos.package_id', 'left')
@@ -161,9 +163,32 @@ class Photos extends BaseController
 			foreach ($ownerRows as $ownerRow) {
 				$photoOwnerNames[(int) $ownerRow['photo_id']] = trim((string) ($ownerRow['package_name'] ?? ''));
 			}
+			$specRows = $db
+				->table('photo_specs')
+				->select('photo_specs.photo_id, product_specs.name, product_specs.size')
+				->join('product_specs', 'product_specs.id = photo_specs.spec_id', 'left')
+				->whereIn('photo_specs.photo_id', $listedPhotoIds)
+				->where('photo_specs.is_active', 1)
+				->orderBy('product_specs.sort_order', 'ASC')
+				->orderBy('product_specs.id', 'ASC')
+				->get()
+				->getResultArray();
+			foreach ($specRows as $specRow) {
+				$label = trim((string) ($specRow['name'] ?? ''));
+				$size = trim((string) ($specRow['size'] ?? ''));
+				if ($size !== '' && $label !== '' && mb_strpos($label, $size) === false) {
+					$label .= ' ' . $size;
+				}
+				if ($label === '') {
+					continue;
+				}
+				$photoSpecLabels[(int) $specRow['photo_id']][] = $label;
+			}
 		}
 		foreach ($photos as &$listedPhoto) {
-			$listedPhoto['package_name'] = $photoOwnerNames[(int) ($listedPhoto['id'] ?? 0)] ?? '';
+			$photoId = (int) ($listedPhoto['id'] ?? 0);
+			$listedPhoto['package_name'] = $photoOwnerNames[$photoId] ?? '';
+			$listedPhoto['spec_labels'] = $photoSpecLabels[$photoId] ?? [];
 		}
 		unset($listedPhoto);
 		if ($noSpec === '1') {
@@ -238,6 +263,9 @@ class Photos extends BaseController
 				$params['page'] = $page;
 				return current_url() . '?' . http_build_query($params);
 			},
+			'photo_types' => \Config\Database::connect()->tableExists('photo_types')
+				? \Config\Database::connect()->table('photo_types')->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray()
+				: [],
 			'type_options' => [
 				'' => '全部類型',
 				'class' => '班相',
@@ -902,6 +930,13 @@ class Photos extends BaseController
 								 ->orderBy('id', 'ASC')
 								 ->findAll();
 		$currentPackageId = $packageModel->getPhotoPackageId((int) $id);
+		$usePhotoCategory = false;
+		foreach ($packages as $package) {
+			if (package_rules_for_package((int) ($package['id'] ?? 0)) !== []) {
+				$usePhotoCategory = true;
+				break;
+			}
+		}
 
 		// ============================================================
 		// ✅ 可用規格：只顯示「該校專屬」或「全域」
@@ -925,6 +960,9 @@ class Photos extends BaseController
 						 ->getResultArray();
 
 		$selectedSpecs = array_column($photoSpecs, 'spec_id');
+		$photoTypes = $db->tableExists('photo_types')
+			? $db->table('photo_types')->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray()
+			: [];
 
 		// ============================================================
 		// 其他資料
@@ -955,6 +993,8 @@ class Photos extends BaseController
 			'class_options' => $classOptions,
 			'packages' => $packages,
             'current_package_id' => $currentPackageId,
+			'use_photo_category' => $usePhotoCategory,
+			'photo_types' => $photoTypes,
 		];
 
 		return view('admin/photos/edit', $data);
@@ -1124,20 +1164,6 @@ class Photos extends BaseController
         // 7. 更新相片資料
         // ============================================================
         $photoModel->update($id, $data);
-        // 一張相片最多屬一個套餐；由後台指定，前台自動套用。
-        $packageModel = new PackageModel();
-        $packageId = (int) $this->request->getPost('package_id');
-        $allowedPackages = $packageModel->where('is_active', 1)
-                                        ->groupStart()
-                                            ->where('school_id', null)
-                                            ->orWhere('school_id', $schoolId)
-                                        ->groupEnd()
-                                        ->findAll();
-        $allowedPackageIds = array_map('intval', array_column($allowedPackages, 'id'));
-        if ($packageId && !in_array($packageId, $allowedPackageIds, true)) {
-            $packageId = 0;
-        }
-        $packageModel->assignPhotoToPackage((int) $id, $packageId ?: null);
 
         // ============================================================
         // 8. 更新規格關聯（含學校驗證）
@@ -2471,6 +2497,49 @@ class Photos extends BaseController
 			'count' => count($ids),
 			'type'  => $type,
 		], '取得 ' . count($ids) . ' 張相片');
+	}
+
+	// ============================================================
+	// 批次指定相片分類（套餐用）。0 = 單張，不入套餐。
+	// ============================================================
+	public function bulkUpdatePhotoType()
+	{
+		if (!session()->get('is_admin')) {
+			return $this->jsonError('請先登入管理後台');
+		}
+		session_write_close();
+
+		$input = $this->request->getJSON(true) ?? $this->request->getPost();
+		$photoIds = $input['photo_ids'] ?? [];
+		if (is_string($photoIds)) {
+			$photoIds = array_map('trim', explode(',', $photoIds));
+		}
+		$photoIds = array_values(array_unique(array_filter(array_map('intval', is_array($photoIds) ? $photoIds : []))));
+		if ($photoIds === []) {
+			return $this->jsonError('請選擇相片');
+		}
+
+		$typeId = (int) ($input['photo_type_id'] ?? 0);
+		$db = \Config\Database::connect();
+		$label = '單張（不入套餐）';
+		if ($typeId > 0) {
+			$type = $db->table('photo_types')->where('id', $typeId)->where('is_active', 1)->get()->getRowArray();
+			if (!$type) {
+				return $this->jsonError('找不到這個相片分類');
+			}
+			$label = (string) $type['name'];
+		}
+
+		$db->table('photos')->whereIn('id', $photoIds)->update([
+			'photo_type_id' => $typeId > 0 ? $typeId : null,
+		]);
+		$db->table('package_photos')->whereIn('photo_id', $photoIds)->delete();
+		(new PackageModel())->syncAllPhotoFlags();
+
+		return $this->jsonSuccess([
+			'count' => count($photoIds),
+			'photo_type_id' => $typeId,
+		], '已將 ' . count($photoIds) . ' 張相片設為「' . $label . '」');
 	}
 
 	// ============================================================

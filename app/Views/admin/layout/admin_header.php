@@ -506,6 +506,9 @@
         <a href="<?= base_url('admin/packages') ?>" class="nav-item <?= strpos(current_url(), 'packages') !== false ? 'active' : '' ?>">
             <i class="fas fa-gift"></i> 套餐管理
         </a>
+        <a href="<?= base_url('admin/shipping-options') ?>" class="nav-item <?= strpos(current_url(), 'shipping-options') !== false ? 'active' : '' ?>">
+            <i class="fas fa-truck"></i> 郵寄選項
+        </a>
         <a href="<?= base_url('admin/schools') ?>" class="nav-item <?= current_url() == base_url('admin/schools') ? 'active' : '' ?>">
             <i class="fas fa-school"></i> 學校管理
         </a>

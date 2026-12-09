@@ -81,13 +81,12 @@ class Product extends BaseController
 							   ->findAll();
 		}
 
-		// ===== 套餐為相片屬性：自動帶出此相片所屬套餐與進度 =====
 		$packages = packages_for_school($schoolId);
-		$assignment = package_assignment_for_photo($id, $schoolId);
-		$photoPackageAllowed = $assignment === null || !empty($assignment['is_available']);
-		$photoPackage = $photoPackageAllowed && $assignment !== null ? $assignment : null;
-		$photoPackageIds = $photoPackage ? [(int) $photoPackage['id']] : [];
 		$packageProgress = package_progress_for_cart(null, $packages, true);
+		$packageNameById = [];
+		foreach ($packages as $package) {
+			$packageNameById[(int) $package['id']] = package_display_name($package);
+		}
 
 		$selectedPhotoIds = [];
 		foreach ((session()->get('cart') ?? []) as $cartItem) {
@@ -113,6 +112,10 @@ class Product extends BaseController
 			return ((int)($a['sort_order'] ?? 0)) <=> ((int)($b['sort_order'] ?? 0));
 		});
 
+		$specQuota = function_exists('package_spec_quota_statuses')
+			? package_spec_quota_statuses((int) $photo['id'], array_column($specs, 'id'))
+			: [];
+
 		$backParams = array_filter([
 			'page' => $this->request->getGet('page'),
 			'per_page' => $this->request->getGet('per_page'),
@@ -125,19 +128,21 @@ class Product extends BaseController
 			'page_title' => photo_display_name($photo),
 			'photo' => $photo,
 			'specs' => $specs,
+			'spec_quota' => $specQuota,
 			'list_back_url' => base_url('product') . ($backParams ? '?' . http_build_query($backParams) : ''),
 			'photo_specs' => $photoSpecs,
 			'order_count' => $orderCount,
 			'package_progress' => $packageProgress,
-			'photo_package' => $photoPackage,
-			'photo_package_assignment' => $assignment,
-			'photo_package_allowed' => $photoPackageAllowed,
+			'photo_package' => null,
+			'photo_package_assignment' => null,
+			'photo_package_allowed' => true,
+			'package_names' => $packageNameById,
 			'selected_photo_ids' => $selectedPhotoIds,
 			'available_packages' => $packages,
-			'photo_package_ids' => $photoPackageIds,
+			'photo_package_ids' => [],
 			'cart_count' => $this->getCartCount(),
 			'is_teacher' => $isTeacher,
-			'is_package_photo' => !empty($photoPackageIds)
+			'is_package_photo' => false
 		];
 
 		return view('product/detail', $data);
@@ -175,16 +180,6 @@ class Product extends BaseController
             'limit'     => max(1, (int) $package['photo_limit']),
             'remaining' => max(1, (int) $package['photo_limit']),
         ];
-
-		// 不可重複選擇同一張相片（不論規格）
-		foreach ($cart as $item) {
-			if ((int) ($item['photo_id'] ?? 0) === (int) $photoId) {
-				return [
-					'allowed' => false,
-					'message' => t('msg.duplicate_package_photo', '此相片已選過，請選擇其他相片以完成套餐。'),
-				];
-			}
-		}
 
 		$selected = (int) $group['selected'] + 1;
 		$limit    = (int) $group['limit'];
@@ -249,6 +244,7 @@ class Product extends BaseController
 		$perPage = (int)($this->request->getGet('per_page') ?? 10);
 		$perPage = min(max($perPage, 10), 40);  // 限制 20-40 之間
 		$typeFilter = $this->request->getGet('type') ?? '';
+		$categoryId = (int) ($this->request->getGet('category') ?? 0);
 
 		// ============================================================
 		// ✅ 使用分頁查詢
@@ -261,7 +257,8 @@ class Product extends BaseController
 			$isTeacher, 
 			$page, 
 			$perPage,
-			$typeFilter ?: null
+			$typeFilter ?: null,
+			$categoryId
 		);
 
 		$allPhotos = $result['photos'];
@@ -272,9 +269,21 @@ class Product extends BaseController
 		$packages = packages_for_school($schoolId);
 		$packageModel = new PackageModel();
 		$packagePhotoMap = $packageModel->getPhotoPackageMap($schoolId);
-		$packagePhotoIds = array_map('intval', array_keys($packagePhotoMap));
-		$packageProgress = package_progress_for_cart(null, $packages, false);
 		$blockedPhotoIds = $packageModel->getBlockedPhotoIds($schoolId);
+		$selectedPackage = selected_package_record($packages);
+		$packageRules = $selectedPackage ? package_rules_for_package((int) $selectedPackage['id']) : [];
+		$packageTypeIds = package_photo_type_ids($packageRules);
+		$packagePhotoIds = array_map('intval', array_keys($packagePhotoMap));
+		$packageProgress = package_progress_for_cart(null, $packages, true);
+		$photoTypes = [];
+		if (\Config\Database::connect()->tableExists('photo_types')) {
+			$photoTypes = \Config\Database::connect()->table('photo_types')
+				->where('is_active', 1)
+				->orderBy('sort_order', 'ASC')
+				->orderBy('id', 'ASC')
+				->get()
+				->getResultArray();
+		}
 
 		// 套餐相片仍沿用原有權限查詢，再依新對應表過濾
 		$packagePhotos = $photoModel->getPackagePhotos($schoolId, $class, $isTeacher);
@@ -333,6 +342,10 @@ class Product extends BaseController
 			'package_photo_map' => $packagePhotoMap,
 			'blocked_photo_ids' => $blockedPhotoIds,
 			'selected_photo_ids' => $selectedPhotoIds,
+			'photo_types' => $photoTypes,
+			'selected_category' => $categoryId,
+			'package_type_ids' => $packageTypeIds,
+			'selected_package_id' => (int) ($selectedPackage['id'] ?? 0),
 			'close_date' => $closeDate,
 			'can_order' => $canOrder,
 			'order_message' => $orderMessage,
@@ -347,11 +360,14 @@ class Product extends BaseController
 				'currentPage' => $result['currentPage'],
 				'perPage' => $result['perPage'],
 			],
-			'buildPageUrl' => function($page) use ($typeFilter) {
+			'buildPageUrl' => function($page) use ($typeFilter, $categoryId) {
 				$params = $this->request->getGet();
 				$params['page'] = $page;
 				if (!empty($typeFilter)) {
 					$params['type'] = $typeFilter;
+				}
+				if ($categoryId > 0) {
+					$params['category'] = $categoryId;
 				}
 				return current_url() . '?' . http_build_query($params);
 			},
@@ -385,24 +401,6 @@ class Product extends BaseController
 		$quantity = (int) ($this->request->getPost('quantity') ?? 1);
 		$packages = packages_for_school($schoolId);
 
-		// 套餐是相片屬性，由伺服器自動判斷；忽略前端傳來的套餐選擇。
-		// 若相片被指派到學校不可用的套餐，直接攔截，不得當成加購項目。
-		$assignment = package_assignment_for_photo($photoId, $schoolId);
-		if ($assignment !== null && empty($assignment['is_available'])) {
-			return $this->jsonError(t('msg.photo_not_allowed', '此相片不在您可選購的套餐範圍內，系統已禁止加入購物車'));
-		}
-
-		$package   = ($assignment !== null && !empty($assignment['is_available'])) ? $assignment : null;
-		$isPackage = $package !== null;
-
-		if ($isPackage) {
-			// 套餐內每張固定 1 份，超出套餐張數的相片仍以單張計價。
-			if (!$specId) {
-				$specId = $this->getDefaultSpecForPhoto($photoId);
-			}
-			$quantity = 1;
-		}
-
 		if (!$photoId || !$specId) {
 			return $this->jsonError(t('msg.pick_both', '請選擇相片和規格'));
 		}
@@ -433,53 +431,53 @@ class Product extends BaseController
 			return $this->jsonError(t('msg.spec_mismatch', '此規格不屬於這張相片'));
 		}
 
+		$package = null;
+		$specPackageId = (int) ($spec['package_id'] ?? 0);
+		foreach ($packages as $candidate) {
+			if ((int) ($candidate['id'] ?? 0) === $specPackageId) {
+				$package = $candidate;
+				break;
+			}
+		}
+		$isPackage = $package !== null;
+		if ($isPackage) {
+			$quantity = 1;
+		}
+
 		$cart = $this->currentCart();
 		$message = t('msg.added_cart', '已加入購物車');
-
-		// 套餐相片仍是一張只可選一次。單張計價的相片可以按不同規格各加一行。
-		if ($isPackage) {
-			foreach ($cart as $item) {
-				if (!empty($item['is_package_fee'])) {
-					continue;
-				}
-				if ((int) ($item['photo_id'] ?? 0) === $photoId) {
-					return $this->jsonError(t('msg.duplicate_package_photo', '此相片已選過，請選擇其他相片以完成套餐。'));
-				}
+		$singleKey = null;
+		$packageKey = null;
+		foreach ($cart as $key => $item) {
+			if (!empty($item['is_package_fee'])) {
+				continue;
 			}
+			if ((int) ($item['photo_id'] ?? 0) !== $photoId || (int) ($item['spec_id'] ?? 0) !== $specId) {
+				continue;
+			}
+			if (!empty($item['is_package'])) {
+				$packageKey = $key;
+			} else {
+				$singleKey = $key;
+			}
+		}
+
+		$beforeCells = 0;
+		foreach ($cart as $item) {
+			if ((int) ($item['photo_id'] ?? 0) === $photoId && (int) ($item['spec_id'] ?? 0) === $specId && !empty($item['is_package'])) {
+				$beforeCells++;
+			}
+		}
+
+		if ($singleKey !== null) {
+			$current = (int) ($cart[$singleKey]['quantity'] ?? 0);
+			if ($current >= 10 && $packageKey === null) {
+				return $this->jsonError(t('msg.qty_max', '此項目已達數量上限'));
+			}
+			$cart[$singleKey]['quantity'] = min(10, $current + $quantity);
+		} elseif ($packageKey !== null) {
+			$cart[$packageKey]['quantity'] = (int) ($cart[$packageKey]['quantity'] ?? 1) + $quantity;
 		} else {
-			foreach ($cart as $key => $item) {
-				if (!empty($item['is_package_fee'])) {
-					continue;
-				}
-				if ((int) ($item['photo_id'] ?? 0) !== $photoId || (int) ($item['spec_id'] ?? 0) !== $specId) {
-					continue;
-				}
-				$current = (int) ($item['quantity'] ?? 0);
-				if ($current >= 10) {
-					return $this->jsonError(t('msg.qty_max', '此項目已達數量上限'));
-				}
-				$merged = min(10, $current + $quantity);
-				$cart[$key]['quantity'] = $merged;
-				$cart = recalculate_cart_pricing($cart, $packages);
-				session()->set('cart', $cart);
-
-				return $this->jsonSuccess([
-					'cart_count' => cart_item_count(),
-					'package_progress' => package_progress_for_cart($cart, $packages, false),
-				], t('msg.qty_updated', '此規格已在購物車，數量已更新為 {count} 張', [
-					'{count}' => (string) $merged,
-				]));
-			}
-		}
-
-		if ($isPackage) {
-			$check = $this->canAddToPackage($photoId, $package);
-			if (!$check['allowed']) {
-				return $this->jsonError($check['message']);
-			}
-			$message = $check['message'];
-		}
-
 		$listPrice = (float) $spec['price'];
 		$newItem = [
 			'photo_id' => $photoId,
@@ -505,14 +503,49 @@ class Product extends BaseController
 		}
 
 		$cart[] = $newItem;
+		}
 		$cart = recalculate_cart_pricing($cart, $packages);
 		session()->set('cart', $cart);
+
+		$afterCells = 0;
+		foreach ($cart as $item) {
+			if ((int) ($item['photo_id'] ?? 0) === $photoId && (int) ($item['spec_id'] ?? 0) === $specId && !empty($item['is_package'])) {
+				$afterCells++;
+			}
+		}
+		if ($afterCells > $beforeCells) {
+			$message = '已計入這個規格的套餐名額。同一張相片仍可再選其他規格。';
+		} elseif ($beforeCells > 0 || $singleKey !== null) {
+			$message = '這個規格的套餐名額已滿，這次按單張計價。同一張相片仍可再選其他規格。';
+		}
 
 		return $this->jsonSuccess([
 			'cart_count' => cart_item_count(),
 			'package_progress' => package_progress_for_cart($cart, $packages, false),
 		], $message);
 	}
+
+    public function setPackage()
+    {
+        if (!session()->get('is_logged_in')) {
+            return redirect()->to('auth/login');
+        }
+
+        $schoolId = session()->get('school_id');
+        $packageId = (int) $this->request->getPost('package_id');
+        $packages = packages_for_school($schoolId);
+        foreach ($packages as $package) {
+            if ((int) $package['id'] === $packageId) {
+                session()->set('selected_package_id', $packageId);
+                break;
+            }
+        }
+
+        $cart = recalculate_cart_pricing(session()->get('cart') ?? [], $packages);
+        session()->set('cart', $cart);
+
+        return redirect()->to('product');
+    }
 
     // ============================================
     // 購物車
@@ -732,14 +765,21 @@ class Product extends BaseController
 						   ->orderBy('id', 'ASC')
 						   ->findAll();
 		
+		$specQuota = function_exists('package_spec_quota_statuses')
+			? package_spec_quota_statuses((int) $photoId, array_column($specs, 'id'))
+			: [];
+
 		$result = [];
 		foreach ($specs as $s) {
+			$sid = (int) $s['id'];
+			$q = $specQuota[$sid] ?? ['state' => 'none'];
 			$result[] = [
-				'id' => (int)$s['id'],
+				'id' => $sid,
 				'name' => spec_label($s['name']),
 				'size' => spec_label($s['size']),
-				'price' => (float)$s['price'],
-				'price_formatted' => '$' . number_format($s['price'], 2)
+				'price' => (float) $s['price'],
+				'price_formatted' => '$' . number_format($s['price'], 2),
+				'package_quota' => $q,
 			];
 		}
 		
@@ -856,6 +896,9 @@ class Product extends BaseController
 
         $total = array_sum(array_column($cart, 'subtotal'));
 
+        $shippingOptions = $this->shippingOptionsForCart($cart, $schoolId);
+        $hasShippable = $shippingOptions !== [];
+
         $data = [
             'page_title' => t('checkout.page_title', '結帳'),
             'cart' => $cart,
@@ -870,6 +913,8 @@ class Product extends BaseController
             'school_name' => $schoolName,
             'payment_methods' => $paymentMethods,
             'default_payment' => array_key_first($paymentMethods) ?: 'kpay',
+            'has_shippable' => $hasShippable,
+            'shipping_options' => $shippingOptions,
         ];
 
         return view('product/checkout', $data);
@@ -971,6 +1016,50 @@ class Product extends BaseController
         }
         $total = array_sum(array_column($orderItems, 'subtotal'));
 
+        // ✅ 郵寄選項（只有購物車含可郵寄規格時才處理）
+        $shippingData = [
+            'shipping_option_id'   => null,
+            'shipping_option_name' => null,
+            'shipping_fee'         => 0.00,
+            'ship_name'            => null,
+            'ship_phone'           => null,
+            'ship_address'         => null,
+        ];
+
+        $shippingOptionId = (int) ($this->request->getPost('shipping_option_id') ?? 0);
+        $allowedShipping = $this->shippingOptionsForCart($cart, $schoolId);
+        if ($shippingOptionId > 0 && $allowedShipping !== []) {
+            $shippingOption = null;
+            foreach ($allowedShipping as $candidate) {
+                if ((int) $candidate['id'] === $shippingOptionId) {
+                    $shippingOption = $candidate;
+                    break;
+                }
+            }
+
+            if (!$shippingOption) {
+                return redirect()->back()->with('error', t('msg.shipping_invalid', '郵寄選項無效，請重新選擇'))->withInput();
+            }
+
+            $shipName    = trim((string) $this->request->getPost('ship_name'));
+            $shipPhone   = trim((string) $this->request->getPost('ship_phone'));
+            $shipAddress = trim((string) $this->request->getPost('ship_address'));
+
+            if ($shipName === '' || $shipPhone === '' || $shipAddress === '') {
+                return redirect()->back()->with('error', t('msg.shipping_required', '請填寫收件人、聯絡電話及郵寄地址'))->withInput();
+            }
+
+            $shippingData = [
+                'shipping_option_id'   => (int) $shippingOption['id'],
+                'shipping_option_name' => (string) $shippingOption['name'],
+                'shipping_fee'         => (float) $shippingOption['price'],
+                'ship_name'            => $shipName,
+                'ship_phone'           => $shipPhone,
+                'ship_address'         => $shipAddress,
+            ];
+            $total += (float) $shippingOption['price'];
+        }
+
         // 創建訂單
         $school = $schoolModel->find($schoolId);
         $schoolCode = trim((string)($school['code'] ?? ''));
@@ -990,6 +1079,8 @@ class Product extends BaseController
             $orderData['payment_id'] = 'SCHOOL_' . date('YmdHis') . '_' . rand(1000, 9999);
             $orderData['notes'] = '學校收費 - 待學校確認收款' . $codeLine;
         }
+
+        $orderData = array_merge($orderData, $shippingData);
 
         $orderId = $orderModel->insert($orderData);
 
@@ -1025,6 +1116,55 @@ class Product extends BaseController
         }
     }
     
+    /**
+     * Shipping methods ticked on package specs in this cart.
+     * A spec with no ticks, or no package, does not offer mailing.
+     */
+    private function shippingOptionsForCart(array $cart, $schoolId): array
+    {
+        $specIds = [];
+        foreach ($cart as $item) {
+            if (!empty($item['is_package_fee'])) {
+                continue;
+            }
+            $specId = (int) ($item['spec_id'] ?? 0);
+            if ($specId > 0) {
+                $specIds[$specId] = $specId;
+            }
+        }
+        if ($specIds === []) {
+            return [];
+        }
+
+        $packageSpecIds = array_column(
+            db_connect()->table('product_specs')
+                ->select('id')
+                ->whereIn('id', array_values($specIds))
+                ->where('package_id >', 0)
+                ->get()
+                ->getResultArray(),
+            'id'
+        );
+        if ($packageSpecIds === []) {
+            return [];
+        }
+
+        return db_connect()->table('shipping_options so')
+            ->select('so.id, so.name, so.price, so.sort_order')
+            ->join('product_spec_shipping pss', 'pss.shipping_option_id = so.id')
+            ->whereIn('pss.spec_id', $packageSpecIds)
+            ->where('so.is_active', 1)
+            ->groupStart()
+                ->where('so.school_id', null)
+                ->orWhere('so.school_id', (int) $schoolId)
+            ->groupEnd()
+            ->groupBy('so.id')
+            ->orderBy('so.sort_order', 'ASC')
+            ->orderBy('so.id', 'ASC')
+            ->get()
+            ->getResultArray();
+    }
+
     // ============================================================
     // 建立訂單確認郵件 HTML
     // ============================================================

@@ -58,6 +58,7 @@ class Filters extends BaseConfig
                     'admin/photos/bulk-update-class',     // ✅ 補上
                     'admin/photos/bulk-update-year',      // ✅ 補上
                     'admin/photos/bulk-update-type',      // ✅ 補上
+                    'admin/photos/bulk-update-photo-type',
                     'admin/photos/bulk-update-specs',     // ✅ 補上
                     'admin/photos/bulk-sort',             // ✅ 補上
                     'admin/photos/bulk-delete',           // ✅ 補上

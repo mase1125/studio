@@ -15,7 +15,7 @@ class PhotoModel extends Model
 		'is_group_photo', 'is_public', 'restricted_to', 'sort_order',
 		'is_active', 'is_deleted', 'is_package_photo', 'package_sort',
 		'is_personal_photo', 'personal_student_id',
-		'is_classified', 'is_archived',
+		'is_classified', 'is_archived', 'photo_type_id',
 	];
     protected $useTimestamps = true;
 
@@ -994,7 +994,7 @@ class PhotoModel extends Model
 	// ============================================================
 	// ✅ 獲取可用的相片（分頁版）
 	// ============================================================
-	public function getAvailablePhotosPaginated($schoolId, $class, $studentId = null, $isTeacher = false, $page = 1, $perPage = 24, $type = null)
+	public function getAvailablePhotosPaginated($schoolId, $class, $studentId = null, $isTeacher = false, $page = 1, $perPage = 24, $type = null, $categoryId = null)
 	{
 		$class = trim((string)($class ?? ''));
 		$isTeacher = $this->resolveIsTeacher($isTeacher, $class);
@@ -1037,6 +1037,10 @@ class PhotoModel extends Model
 					$builder->where('is_personal_photo', 1);
 					break;
 			}
+		}
+
+		if ((int) $categoryId > 0) {
+			$builder->where('photos.photo_type_id', (int) $categoryId);
 		}
 		
 		// ✅ 權限群組

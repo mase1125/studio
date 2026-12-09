@@ -194,6 +194,46 @@
         border-radius: 10px;
         margin-left: 4px;
     }
+
+    .spec-option .spec-label .spec-quota-hint {
+        display: block;
+        margin-top: 6px;
+        font-size: 11px;
+        line-height: 1.4;
+        text-align: left;
+    }
+
+    .spec-option .spec-label .spec-quota-hint.is-available {
+        color: #15803d;
+    }
+
+    .spec-option .spec-label .spec-quota-hint.is-full {
+        color: #b45309;
+    }
+
+    .spec-quota-message {
+        margin-top: 10px;
+        padding: 9px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .spec-quota-message.is-available {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        color: #166534;
+    }
+
+    .spec-quota-message.is-full {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+    }
+
+    .spec-quota-message.is-none {
+        display: none;
+    }
     
     .qty-section {
         display: flex;
@@ -384,70 +424,25 @@
             <div class="description"><?= nl2br($photo['description']) ?></div>
             <?php endif; ?>
             
-            <!-- ============================================================
-                 套餐為相片屬性：自動帶出所屬套餐與進度
-             ============================================================ -->
             <?php
-            $detailPackage = $photo_package ?? null;
-            $detailAssignment = $photo_package_assignment ?? null;
-            $detailBlocked = $detailAssignment !== null && empty($photo_package_allowed);
-            $detailGroup = $detailPackage ? ($package_progress[(int) $detailPackage['id']] ?? []) : [];
-            $detailLimit = (int) ($detailGroup['limit'] ?? ($detailPackage['photo_limit'] ?? 0));
-            $detailSelected = (int) ($detailGroup['selected'] ?? 0);
-            $detailComplete = !empty($detailGroup['is_complete']);
+            $detailPackage = null;
+            $detailBlocked = false;
+            $detailComplete = false;
+            $hasPackageSpec = false;
+            foreach ($specs ?? [] as $specRow) {
+                if (!empty($specRow['package_id'])) {
+                    $hasPackageSpec = true;
+                    break;
+                }
+            }
             ?>
-            <?php if ($detailBlocked): ?>
-            <div class="package-status-box" style="background:#fee2e2; border-color:#fecaca; color:#991b1b;">
-                <div class="package-info">
-                    <span class="package-icon">⛔</span>
-                    <div class="package-text">
-                        <strong><?= t('msg.photo_not_allowed', '此相片不在您可選購的套餐範圍內，系統已禁止加入購物車') ?></strong>
-                        <div style="margin-top:4px; font-size:12px;">
-                            <?= t('catalog.pick_other', '請選擇其他相片以完成選購') ?>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <?php elseif ($detailPackage): ?>
-            <div class="package-status-box <?= $detailComplete ? 'complete' : '' ?>">
-                <div class="package-info">
-                    <span class="package-icon"><?= $detailComplete ? '✅' : '🎁' ?></span>
-                    <div class="package-text">
-                        <strong><?= t('package.auto_applied', '套餐已自動套用') ?></strong>
-                        <div style="margin-top:6px;">
-                            <?= t('package.assigned_to', '所屬套餐：{name}', ['{name}' => '<strong>' . esc(package_display_name($detailPackage)) . '</strong>']) ?>
-                        </div>
-                        <div style="margin-top:4px; font-size:12px; color:#64748b;">
-                            <?= t('package.auto_hint', '此相片屬於「{name}」，選入後系統會自動計算套餐進度，無需另行選擇。', ['{name}' => package_display_name($detailPackage)]) ?>
-                        </div>
-                    </div>
-                </div>
-                <div class="package-progress">
-                    <div class="progress-track">
-                        <?php $detailPercent = $detailLimit > 0 ? min(100, round(($detailSelected / $detailLimit) * 100)) : 0; ?>
-                        <div class="progress-bar" style="width:<?= $detailPercent ?>%;"></div>
-                    </div>
-                    <span style="font-size:13px; color:#666; white-space:nowrap;">
-                        <?= t('cart.selected', '已選 {selected}/{limit} {unit}', [
-                            '{selected}' => '<strong style="color:#f26522;">' . $detailSelected . '</strong>',
-                            '{limit}' => (string) $detailLimit,
-                            '{unit}' => t('catalog.photos', '張'),
-                        ]) ?>
-                    </span>
-                </div>
-            </div>
-            <?php else: ?>
-            <!--<div class="package-status-box" style="background:#fff7ed;">
-                <div class="package-info">
-                    <span class="package-icon">📷</span>
-                    <div class="package-text">
-                        <strong><?= t('msg.package_not_assigned', '此相片尚未歸屬任何套餐，將按單張計價') ?></strong>
-                        <div style="margin-top:4px; font-size:12px; color:#64748b;">
-                            <?= t('msg.single_price_hint', '這張相片按單張計價，不計算套餐進度。') ?>
-                        </div>
-                    </div>
-                </div>
-            </div>-->
+            <?php if ($hasPackageSpec): ?>
+            <p style="font-size:13px; color:#64748b; margin:0 0 12px;">
+                套餐跟規格走。選了有所屬套餐的規格才會計入套餐，其他規格按單張計價。
+            </p>
+            <?php endif; ?>
+            <?php if (!empty($package_progress)): ?>
+                <?= view('product/_package_progress', ['package_progress' => $package_progress]) ?>
             <?php endif; ?>
             <!-- 規格選擇 -->
             <div class="spec-section">
@@ -461,34 +456,58 @@
                     <?php else: ?>
                         <?php $first = true; ?>
                         <?php foreach ($specs as $spec): ?>
+                        <?php
+                            $quota = $spec_quota[(int) $spec['id']] ?? ['state' => 'none'];
+                            $quotaState = (string) ($quota['state'] ?? 'none');
+                            $quotaName = (string) ($quota['rule_name'] ?? $quota['package_name'] ?? '');
+                            $quotaRemaining = (int) ($quota['remaining'] ?? 0);
+                            $quotaLimit = (int) ($quota['limit'] ?? 0);
+                        ?>
                         <label class="spec-option">
                             <input type="radio" name="spec_id" value="<?= $spec['id'] ?>" 
-                                   data-price="<?= $spec['price'] ?>" 
+                                   data-price="<?= (float) $spec['price'] ?>"
+                                   data-package-id="<?= (int) ($spec['package_id'] ?? 0) ?>"
+                                   data-quota-state="<?= esc($quotaState) ?>"
+                                   data-quota-name="<?= esc($quotaName, 'attr') ?>"
+                                   data-quota-remaining="<?= $quotaRemaining ?>"
+                                   data-quota-limit="<?= $quotaLimit ?>"
                                    <?= $first ? 'checked' : '' ?>
                                    <?= !$spec['is_active'] ? 'disabled' : '' ?>>
                             <span class="spec-label">
                                 <?= esc(spec_label($spec['name'])) ?>
                                 <span class="size-badge"><?= esc(spec_label($spec['size'] ?? '')) ?></span>
+                                <?php if (!empty($spec['package_id'])): ?>
+                                <span class="size-badge"><?= esc($package_names[(int) $spec['package_id']] ?? '套餐') ?></span>
+                                <?php endif; ?>
                                 <span class="price">$<?= number_format($spec['price'], 2) ?></span>
+                                <?php if ($quotaState === 'available'): ?>
+                                    <span class="spec-quota-hint is-available">
+                                        <i class="fas fa-check-circle"></i>
+                                        <?= esc('套餐可選（' . $quotaName . '還剩 ' . $quotaRemaining . '／' . $quotaLimit . '）') ?>
+                                    </span>
+                                <?php elseif ($quotaState === 'full'): ?>
+                                    <span class="spec-quota-hint is-full">
+                                        <i class="fas fa-exclamation-circle"></i>
+                                        <?= esc('此規格套餐名額已滿，將按單張 $' . number_format((float) $spec['price'], 2) . ' 計') ?>
+                                    </span>
+                                <?php endif; ?>
                             </span>
                         </label>
                         <?php $first = false; ?>
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </div>
+                <div id="spec-quota-message" class="spec-quota-message" style="display:none;"></div>
             </div>
             
             <!-- ============================================================
                  數量／按鈕：套餐相片固定 1 張，其餘可選數量
              ============================================================ -->
             <?php
-            $detailAlreadySelected = in_array((int) ($photo['id'] ?? 0), $selected_photo_ids ?? [], true);
-            $qtyMax = $detailPackage ? 1 : 10;
+            $qtyMax = 10;
             $hasSpecs = !empty($specs);
-            $showDuplicateWarning = $detailPackage && !$detailBlocked && $detailAlreadySelected;
             ?>
-            <?php if (!$detailPackage): ?>
-            <div class="qty-section">
+            <div class="qty-section" id="qty-section">
                 <label>
                     <i class="fas fa-cubes"></i> <?= t('catalog.qty', '數量') ?>
                 </label>
@@ -499,30 +518,19 @@
                 </div>
                 <span style="font-size:13px; color:#999;"><?= t('catalog.max_qty', '最多 {count} {unit}', ['{count}' => (string) $qtyMax, '{unit}' => t('catalog.photos', '張')]) ?></span>
             </div>
-            <?php else: ?>
-            <input type="hidden" id="qty-input" value="1">
-            <p style="font-size:13px; color:#64748b; margin:0 0 12px;">
-                <?php if ($detailAlreadySelected): ?>
-                    <i class="fas fa-exclamation-triangle" style="color:#d97706;"></i> <?= t('msg.duplicate_package_photo', '此相片已選過，請選擇其他相片以完成套餐。') ?>
-                <?php elseif ($detailComplete): ?>
-                    <i class="fas fa-cart-plus" style="color:#0f766e;"></i> <?= t('cart.package_extra', '超出套餐張數，按單張計價') ?>
-                <?php else: ?>
-                    <?= t('catalog.slots_note', '套餐剩餘 {count} 個名額；每張相片僅可選入一次。', ['{count}' => '<strong style="color:#f26522;">' . (int) ($detailGroup['remaining'] ?? 0) . '</strong>']) ?>
-                <?php endif; ?>
+            <p id="package-spec-note" style="display:none; font-size:13px; color:#64748b; margin:0 0 12px;">
+                這個規格屬於套餐，每次加入 1 份。選滿名額後，多出的按單張計價。
             </p>
-            <?php endif; ?>
 
             <div class="detail-actions">
                 <button class="btn btn-primary"
-                        onclick="<?= $showDuplicateWarning ? 'warnDuplicatePhoto()' : 'addToCart()' ?>"
+                        onclick="addToCart()"
                         <?= (!$hasSpecs || $detailBlocked) ? 'disabled' : '' ?>>
                     <i class="fas fa-<?= $detailBlocked ? 'ban' : ($detailPackage ? 'gift' : 'cart-plus') ?>"></i>
                     <?php if (!$hasSpecs): ?>
                         <?= t('catalog.no_spec_short', '暫無可用規格') ?>
                     <?php elseif ($detailBlocked): ?>
                         <?= t('catalog.not_allowed', '不可選購') ?>
-                    <?php elseif ($showDuplicateWarning): ?>
-                        <?= t('catalog.selected', '已選') ?>
                     <?php elseif ($detailPackage && $detailComplete): ?>
                         <?= t('catalog.extra', '加購') ?>
                     <?php elseif ($detailPackage): ?>
@@ -552,14 +560,68 @@ const detailLang = <?= json_encode([
     'addCart' => t('catalog.add_cart', '加入購物車'),
     'addFailed' => t('catalog.add_failed', '加入失敗'),
     'requestFailed' => t('catalog.request_failed', '請求失敗，請稍後再試'),
-    'duplicate' => !empty($detailPackage)
-        ? t('msg.duplicate_package_photo', '此相片已選過，請選擇其他相片以完成套餐。')
-        : t('msg.duplicate_photo', '此相片已在購物車中，不能重複加入。'),
+    'duplicate' => t('msg.duplicate_photo', '此相片已在購物車中，不能重複加入。'),
     'qtyOverLimit' => t('msg.qty_over_limit', '單次選購不可超過 10 張，系統已自動攔截多餘操作。'),
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
 let qty = 1;
 const maxQty = <?= (int) $qtyMax ?>;
-const isPackagePhoto = <?= !empty($detailPackage) ? 'true' : 'false' ?>;
+
+function selectedSpecIsPackage() {
+    const el = document.querySelector('input[name="spec_id"]:checked');
+    return !!(el && Number(el.dataset.packageId || 0) > 0);
+}
+
+function specQuotaMessage(el) {
+    if (!el) return null;
+    const state = el.dataset.quotaState || 'none';
+    const name = el.dataset.quotaName || '';
+    const remaining = Number(el.dataset.quotaRemaining || 0);
+    const limit = Number(el.dataset.quotaLimit || 0);
+    const price = Number(el.dataset.price || 0);
+    if (state === 'available') {
+        return {
+            cls: 'is-available',
+            html: '<i class="fas fa-check-circle"></i> 套餐可選（' + name + '還剩 ' + remaining + '／' + limit + '），加入後由套餐費涵蓋。'
+        };
+    }
+    if (state === 'full') {
+        return {
+            cls: 'is-full',
+            html: '<i class="fas fa-exclamation-circle"></i> 此規格套餐名額已滿，將按單張 $' + price.toFixed(2) + ' 計。'
+        };
+    }
+    return null;
+}
+
+function syncQtyForSpec() {
+    const el = document.querySelector('input[name="spec_id"]:checked');
+    const packaged = !!(el && Number(el.dataset.packageId || 0) > 0);
+    const section = document.getElementById('qty-section');
+    const note = document.getElementById('package-spec-note');
+    const message = document.getElementById('spec-quota-message');
+
+    if (section) section.style.display = packaged ? 'none' : '';
+    if (note) {
+        note.style.display = packaged && (el?.dataset.quotaState === 'available') ? '' : 'none';
+    }
+    if (packaged) {
+        qty = 1;
+        const input = document.getElementById('qty-input');
+        if (input) input.value = 1;
+    }
+
+    if (message) {
+        const quota = specQuotaMessage(el);
+        message.className = 'spec-quota-message' + (quota ? ' ' + quota.cls : '');
+        message.innerHTML = quota ? quota.html : '';
+        message.style.display = quota ? 'block' : 'none';
+    }
+}
+
+document.querySelectorAll('input[name="spec_id"]').forEach(function (el) {
+    el.addEventListener('change', syncQtyForSpec);
+});
+syncQtyForSpec();
 
 function changeQty(delta) {
     const requested = qty + delta;
@@ -579,10 +641,6 @@ document.getElementById('qty-input')?.addEventListener('change', function() {
     this.value = qty;
 });
 
-function warnDuplicatePhoto() {
-    showToast(detailLang.duplicate, 'warning');
-}
-
 function addToCart() {
     const specEl = document.querySelector('input[name="spec_id"]:checked');
     if (!specEl) {
@@ -593,7 +651,7 @@ function addToCart() {
     const data = new FormData();
     data.append('photo_id', <?= (int) $photo['id'] ?>);
     data.append('spec_id', specEl.value);
-    data.append('quantity', isPackagePhoto ? 1 : qty);
+    data.append('quantity', selectedSpecIsPackage() ? 1 : qty);
     data.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
 
     const btn = event.target.closest('button');
@@ -618,7 +676,7 @@ function addToCart() {
         showToast(res.message || detailLang.addFailed, 'warning');
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-' + (isPackagePhoto ? 'gift' : 'cart-plus') + '"></i> ' + detailLang.addCart;
+            btn.innerHTML = '<i class="fas fa-cart-plus"></i> ' + detailLang.addCart;
         }
     })
     .catch(err => {

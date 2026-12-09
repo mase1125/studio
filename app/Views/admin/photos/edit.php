@@ -1040,27 +1040,12 @@ if (!empty($photo['personal_student_id'])) {
                 </div>
             </div>
 
-            <!-- 套餐與排序 -->
             <div class="form-section">
                 <div class="section-title">
-                    <span class="section-icon"><i class="fas fa-gift"></i></span>
-                    套餐與排序
+                    <span class="section-icon"><i class="fas fa-sort"></i></span>
+                    顯示排序
                 </div>
-                
-                <div class="form-group">
-                    <label>所屬套餐</label>
-                    <select name="package_id">
-                        <option value="0">未歸屬套餐（按單張計價）</option>
-                        <?php foreach ($packages ?? [] as $package): ?>
-                            <?php $selectedPackage = (int) ($current_package_id ?? 0) === (int) $package['id']; ?>
-                            <option value="<?= (int) $package['id'] ?>" <?= $selectedPackage ? 'selected' : '' ?>>
-                                <?= esc($package['name']) ?>（<?= (int) $package['photo_limit'] ?> 張 ·
-                                $<?= number_format((float) $package['price'], 2) ?>）
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                    <span class="help-text">在這裡指定所屬套餐。一張相片只屬一個套餐；套餐管理只顯示縮圖，不會在那邊改相片歸屬。</span>
-                </div>
+                <p class="help-text" style="margin-top:-8px;">套餐所屬在「產品規格」設定，相片本身不用指定套餐。</p>
 
                 <div class="form-group">
                     <label>顯示排序</label>

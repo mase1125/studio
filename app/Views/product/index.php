@@ -712,6 +712,40 @@
         font-weight: 700;
         font-size: 14px;
     }
+    .package-modal-body .pkg-spec-main {
+        flex: 1;
+        min-width: 0;
+    }
+    .package-modal-body .pkg-spec-quota {
+        display: block;
+        margin-top: 3px;
+        font-size: 11px;
+        line-height: 1.4;
+    }
+    .package-modal-body .pkg-spec-quota.is-available {
+        color: #15803d;
+    }
+    .package-modal-body .pkg-spec-quota.is-full {
+        color: #b45309;
+    }
+    .package-modal-body .pkg-spec-message {
+        margin-top: 4px;
+        margin-bottom: 8px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+    .package-modal-body .pkg-spec-message.is-available {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        color: #166534;
+    }
+    .package-modal-body .pkg-spec-message.is-full {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+    }
     .package-modal-body .pkg-qty-row {
         display: flex;
         align-items: center;
@@ -1079,13 +1113,14 @@
     <?php endif; ?>
 
     <?php
-    // 套餐是相片屬性；一張相片最多一個套餐。進度資料由控制器傳入。
     $allPhotos = [];
+    $activePackageId = (int) ($selected_package_id ?? 0);
+    $typeIds = $package_type_ids ?? [];
     foreach ($photos ?? [] as $photo) {
-        $photoPackageId = (int) ($package_photo_map[(int) $photo['id']] ?? 0);
-        $photo['_package_id'] = $photoPackageId;
-        $photo['_is_package'] = $photoPackageId > 0;
-        $photo['_is_selected'] = $photo['_is_package'] && in_array((int) $photo['id'], $selected_photo_ids ?? [], true);
+        $photoId = (int) $photo['id'];
+        $photo['_package_id'] = 0;
+        $photo['_is_package'] = false;
+        $photo['_is_selected'] = in_array($photoId, $selected_photo_ids ?? [], true);
         $allPhotos[] = $photo;
     }
     ?>
@@ -1107,6 +1142,7 @@
         foreach ($typeOptions as $typeVal => $typeLabel):
             $urlParams = array_filter([
                 'type' => $typeVal !== '' ? $typeVal : null,
+                'category' => (int) ($selected_category ?? 0) > 0 ? (int) $selected_category : null,
                 'per_page' => $pagination['perPage'] ?? null,
             ]);
             $href = base_url('product') . (!empty($urlParams) ? ('?' . http_build_query($urlParams)) : '');
@@ -1122,6 +1158,35 @@
         </a>
         <?php endforeach; ?>
     </div>
+    <?php if (!empty($photo_types)): ?>
+    <div class="photo-type-filter" style="display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; align-items:center;">
+        <span style="font-size:13px; color:#64748b; margin-right:4px;">相片分類</span>
+        <?php
+        $categoryOptions = [0 => '全部'];
+        foreach ($photo_types as $photoType) {
+            $categoryOptions[(int) $photoType['id']] = (string) $photoType['name'];
+        }
+        $currentCategory = (int) ($selected_category ?? 0);
+        foreach ($categoryOptions as $categoryVal => $categoryLabel):
+            $urlParams = array_filter([
+                'type' => ($selected_type ?? '') !== '' ? $selected_type : null,
+                'category' => $categoryVal > 0 ? $categoryVal : null,
+                'per_page' => $pagination['perPage'] ?? null,
+            ]);
+            $href = base_url('product') . (!empty($urlParams) ? ('?' . http_build_query($urlParams)) : '');
+            $active = ($currentCategory === (int) $categoryVal);
+        ?>
+        <a href="<?= $href ?>"
+           style="display:inline-block; padding:6px 14px; border-radius:20px; font-size:13px; text-decoration:none;
+                  border:1px solid <?= $active ? '#0f766e' : '#e2e8f0' ?>;
+                  background:<?= $active ? '#0f766e' : '#fff' ?>;
+                  color:<?= $active ? '#fff' : '#334155' ?>;
+                  font-weight:<?= $active ? '600' : '500' ?>;">
+            <?= esc($categoryLabel) ?>
+        </a>
+        <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
 
     <?php if (empty($allPhotos)): ?>
         <!-- 空狀態 -->
@@ -1152,6 +1217,7 @@
                     'page' => $pagination['currentPage'] ?? null,
                     'per_page' => $pagination['perPage'] ?? null,
                     'type' => ($selected_type ?? '') !== '' ? $selected_type : null,
+                    'category' => (int) ($selected_category ?? 0) > 0 ? (int) $selected_category : null,
                 ], static function ($value) {
                     return $value !== null && $value !== '';
                 }));
@@ -1228,9 +1294,9 @@
                             </button>
                             <?php elseif ($isPackage && $isSelected): ?>
                             <button class="btn-view add-package-btn" data-photo-id="<?= $photo['id'] ?>"
-                                    onclick="event.stopPropagation(); showToast(catalogLang.duplicate, 'warning')"
-                                    style="background:#94a3b8; font-size:11px; padding:4px 12px;">
-                                <i class="fas fa-check-circle"></i> <?= t('catalog.selected', '已選') ?>
+                                    onclick="event.stopPropagation(); openPhotoModal(<?= $photo['id'] ?>)"
+                                    style="background:#f26522; font-size:11px; padding:4px 12px;">
+                                <i class="fas fa-plus-circle"></i> <?= t('catalog.add_another_spec', '再選規格') ?>
                             </button>
                             <?php endif; ?>
 
@@ -1350,8 +1416,9 @@
             <div class="pkg-photo-title" id="pkg-photo-title"></div>
             <div class="pkg-spec-label"><?= t('catalog.choose_spec', '選擇規格') ?></div>
             <div id="pkg-specs" class="pkg-specs"></div>
+            <div id="pkg-spec-message" class="pkg-spec-message" style="display:none;"></div>
             <p style="font-size:12px; color:#64748b; margin:8px 0 0;" id="pkg-hint-text">
-                <?= t('catalog.hint', '每張相片僅可選入一次；可另選規格。') ?>
+                <?= t('catalog.hint', '數量上限適用於所選規格。同一張相片可以再選其他規格。') ?>
             </p>
             <div id="pkg-error" class="pkg-error"></div>
         </div>
@@ -1402,6 +1469,11 @@ function openPhotoModal(photoId) {
     pkgPhotoId = photoId;
 
     document.getElementById('pkg-error').textContent = '';
+    const pkgMessage = document.getElementById('pkg-spec-message');
+    if (pkgMessage) {
+        pkgMessage.style.display = 'none';
+        pkgMessage.innerHTML = '';
+    }
     document.getElementById('pkg-specs').innerHTML = '<div style="color:#999; font-size:13px;">' + catalogLang.loading + '</div>';
     document.getElementById('packageModal').classList.add('show');
 
@@ -1421,11 +1493,26 @@ function openPhotoModal(photoId) {
 
         let html = '';
         data.data.specs.forEach((s, idx) => {
+            const q = s.package_quota || { state: 'none' };
+            let quotaHtml = '';
+            if (q.state === 'available') {
+                quotaHtml = `<span class="pkg-spec-quota is-available"><i class="fas fa-check-circle"></i> 套餐可選（${q.rule_name || q.package_name}還剩 ${q.remaining}／${q.limit}）</span>`;
+            } else if (q.state === 'full') {
+                quotaHtml = `<span class="pkg-spec-quota is-full"><i class="fas fa-exclamation-circle"></i> 此規格套餐名額已滿，將按單張 ${s.price_formatted} 計</span>`;
+            }
             html += `
-                <label class="pkg-spec-option ${idx === 0 ? 'selected' : ''}">
+                <label class="pkg-spec-option ${idx === 0 ? 'selected' : ''}"
+                       data-quota-state="${q.state || 'none'}"
+                       data-quota-name="${(q.rule_name || q.package_name || '').replace(/"/g, '&quot;')}"
+                       data-quota-remaining="${q.remaining || 0}"
+                       data-quota-limit="${q.limit || 0}"
+                       data-price="${s.price || 0}">
                     <input type="radio" name="pkg_spec_id" value="${s.id}" ${idx === 0 ? 'checked' : ''}>
-                    <span class="pkg-spec-name">${s.name}</span>
-                    <span class="pkg-spec-size">(${s.size})</span>
+                    <span class="pkg-spec-main">
+                        <span class="pkg-spec-name">${s.name}</span>
+                        <span class="pkg-spec-size">(${s.size})</span>
+                        ${quotaHtml}
+                    </span>
                     <span class="pkg-spec-price">${s.price_formatted}</span>
                 </label>
             `;
@@ -1437,13 +1524,43 @@ function openPhotoModal(photoId) {
                 document.querySelectorAll('.pkg-spec-option').forEach(o => o.classList.remove('selected'));
                 this.classList.add('selected');
                 this.querySelector('input').checked = true;
+                updatePkgSpecMessage();
             });
         });
+        updatePkgSpecMessage();
     })
     .catch(() => {
         document.getElementById('pkg-specs').innerHTML =
             '<div style="color:#dc3545; font-size:13px;">' + '<?= esc(t('spec.load_error', '載入失敗，請稍後再試')) ?>' + '</div>';
     });
+}
+
+function updatePkgSpecMessage() {
+    const message = document.getElementById('pkg-spec-message');
+    const opt = document.querySelector('.pkg-spec-option.selected');
+    if (!message || !opt) {
+        if (message) message.style.display = 'none';
+        return;
+    }
+    const state = opt.dataset.quotaState || 'none';
+    const name = opt.dataset.quotaName || '';
+    const remaining = Number(opt.dataset.quotaRemaining || 0);
+    const limit = Number(opt.dataset.quotaLimit || 0);
+    const price = Number(opt.dataset.price || 0);
+
+    if (state === 'available') {
+        message.className = 'pkg-spec-message is-available';
+        message.innerHTML = '<i class="fas fa-check-circle"></i> 套餐可選（' + name + '還剩 ' + remaining + '／' + limit + '），加入後由套餐費涵蓋。';
+        message.style.display = 'block';
+        return;
+    }
+    if (state === 'full') {
+        message.className = 'pkg-spec-message is-full';
+        message.innerHTML = '<i class="fas fa-exclamation-circle"></i> 此規格套餐名額已滿，將按單張 $' + price.toFixed(2) + ' 計。';
+        message.style.display = 'block';
+        return;
+    }
+    message.style.display = 'none';
 }
 
 function closePackageModal() {
