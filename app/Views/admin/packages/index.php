@@ -263,11 +263,13 @@
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <?php if (empty($package['school_id'])): ?>
-                                    <span class="pkg-badge global">全校通用</span>
-                                <?php else: ?>
-                                    <?= esc($package['school_name'] ?? ('#' . $package['school_id'])) ?>
-                                <?php endif; ?>
+                                <?php
+                                $schoolLabel = trim((string) ($package['school_name'] ?? ''));
+                                if ($schoolLabel === '') {
+                                    $schoolLabel = !empty($package['school_id']) ? ('#' . (int) $package['school_id']) : '全校通用';
+                                }
+                                ?>
+                                <span class="pkg-badge <?= empty($schoolLabel) || $schoolLabel === '全校通用' ? 'global' : '' ?>"><?= esc($schoolLabel) ?></span>
                             </td>
                             <td style="font-size:12px; max-width:360px;"><?= esc($item_summaries[(int) $package['id']] ?? '') ?></td>
                             <td><strong>$<?= number_format((float) $package['price'], 2) ?></strong></td>
@@ -329,13 +331,14 @@
                 <textarea name="description_en" id="pkgDescEn" maxlength="255"></textarea>
             </div>
             <div>
-                <label for="pkgSchool">適用學校</label>
-                <select name="school_id" id="pkgSchool">
-                    <option value="global">全校通用</option>
+                <label for="pkgSchool">適用學校（可多選）</label>
+                <select name="school_ids[]" id="pkgSchool" multiple size="7" style="width:100%;">
+                    <option value="global" selected>全校通用</option>
                     <?php foreach ($schools as $school): ?>
                         <option value="<?= (int) $school['id'] ?>"><?= esc($school['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
+                <p style="margin:4px 0 0; color:#64748b; font-size:12px;">可按住 Ctrl／⌘ 多選。選「全校通用」即不分學校；只適用個別學校時請取消「全校通用」再選學校。</p>
             </div>
             <div>
                 <label for="pkgPrice">套餐價格（HK$） *</label>
@@ -400,10 +403,50 @@ function currentPackageId() {
     return Number(document.getElementById('pkgId').value || 0);
 }
 
+function selectedSchoolValues() {
+    const el = document.getElementById('pkgSchool');
+    if (!el) {
+        return [];
+    }
+    return Array.from(el.selectedOptions || [])
+        .map(function (option) { return String(option.value); })
+        .filter(function (value) { return value !== '' && value !== 'global'; });
+}
+
+function isGlobalSchoolSelected() {
+    const el = document.getElementById('pkgSchool');
+    if (!el) {
+        return false;
+    }
+    return Array.from(el.selectedOptions || []).some(function (option) { return option.value === 'global'; });
+}
+
+function setSchoolSelection(ids) {
+    const el = document.getElementById('pkgSchool');
+    if (!el) {
+        return;
+    }
+    const wanted = (Array.isArray(ids) ? ids : []).map(String);
+    const global = wanted.length === 0 || wanted.indexOf('0') >= 0 || wanted.indexOf('global') >= 0;
+    Array.from(el.options).forEach(function (option) {
+        if (option.value === 'global') {
+            option.selected = global;
+        } else {
+            option.selected = !global && wanted.indexOf(option.value) >= 0;
+        }
+    });
+}
+
 function specsForSchool() {
-    const school = document.getElementById('pkgSchool').value;
+    if (isGlobalSchoolSelected()) {
+        return pkgSpecs.slice();
+    }
+    const schools = selectedSchoolValues();
+    if (schools.length === 0) {
+        return pkgSpecs.slice();
+    }
     return pkgSpecs.filter(function (spec) {
-        return spec.school_id === '' || spec.school_id === school;
+        return spec.school_id === '' || schools.indexOf(spec.school_id) >= 0;
     });
 }
 
@@ -531,7 +574,8 @@ function editPackage(id) {
         document.getElementById('pkgNameEn').value = pkg.name_en || '';
         document.getElementById('pkgDesc').value = pkg.description || '';
         document.getElementById('pkgDescEn').value = pkg.description_en || '';
-        document.getElementById('pkgSchool').value = pkg.school_id ? String(pkg.school_id) : 'global';
+        const schoolIds = Array.isArray(pkg.school_ids) ? pkg.school_ids : (pkg.school_id ? [pkg.school_id] : [0]);
+        setSchoolSelection(schoolIds);
         document.getElementById('pkgPrice').value = Number(pkg.price || 0).toFixed(2);
         document.getElementById('pkgSort').value = pkg.sort_order || 0;
         document.getElementById('pkgActive').checked = Number(pkg.is_active) === 1;

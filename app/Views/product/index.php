@@ -1418,7 +1418,7 @@
             <div id="pkg-specs" class="pkg-specs"></div>
             <div id="pkg-spec-message" class="pkg-spec-message" style="display:none;"></div>
             <p style="font-size:12px; color:#64748b; margin:8px 0 0;" id="pkg-hint-text">
-                <?= t('catalog.hint', '數量上限適用於所選規格。同一張相片可以再選其他規格。') ?>
+                <?= t('catalog.hint', '數量上限適用於所選規格。同一張相片不可同時用於相冊及套餐內含項目；已用於其中一類時，另一類會按單張計價。') ?>
             </p>
             <div id="pkg-error" class="pkg-error"></div>
         </div>

@@ -43,20 +43,20 @@ class PackageModel extends BaseModel
     ];
 
     /**
-     * Active packages visible to a school (global packages + that school's own).
+     * Active packages visible to a school.
+     *
+     * Applicability is stored in package_schools. A mapping with school_id = 0
+     * means "all schools". Packages without any mapping are not shown.
      */
     public function getForSchool($schoolId = null): array
     {
+        $schoolId = ($schoolId === null) ? 0 : (int) $schoolId;
+
         $builder = $this->builder();
         $builder->where('packages.is_active', 1)
-                ->groupStart()
-                    ->where('packages.school_id', null);
-
-        if ($schoolId) {
-            $builder->orWhere('packages.school_id', (int) $schoolId);
-        }
-
-        $builder->groupEnd();
+                ->where(new \CodeIgniter\Database\RawSql(
+                    'EXISTS (SELECT 1 FROM package_schools ps WHERE ps.package_id = packages.id AND ps.school_id IN (0, ' . $schoolId . '))'
+                ));
 
         $rows = $builder->orderBy('packages.sort_order', 'ASC')
                         ->orderBy('packages.id', 'ASC')
@@ -64,6 +64,52 @@ class PackageModel extends BaseModel
                         ->getResultArray();
 
         return array_map([$this, 'localize'], $rows);
+    }
+
+    /**
+     * School ids mapped to a package. 0 means all schools.
+     *
+     * @return list<int>
+     */
+    public function getSchoolIds(int $packageId): array
+    {
+        $rows = $this->db->table('package_schools')
+                         ->select('school_id')
+                         ->where('package_id', $packageId)
+                         ->orderBy('school_id', 'ASC')
+                         ->get()
+                         ->getResultArray();
+
+        return array_map('intval', array_column($rows, 'school_id'));
+    }
+
+    /**
+     * Replace a package's school mappings. An empty list becomes "all schools" (0).
+     *
+     * @param list<int> $schoolIds
+     */
+    public function syncSchools(int $packageId, array $schoolIds): void
+    {
+        $clean = [];
+        foreach ($schoolIds as $schoolId) {
+            $schoolId = (int) $schoolId;
+            if ($schoolId >= 0) {
+                $clean[$schoolId] = $schoolId;
+            }
+        }
+        if ($clean === []) {
+            $clean = [0];
+        }
+
+        $this->db->transStart();
+        $this->db->table('package_schools')->where('package_id', $packageId)->delete();
+        foreach (array_values($clean) as $schoolId) {
+            $this->db->table('package_schools')->insert([
+                'package_id' => $packageId,
+                'school_id'  => $schoolId,
+            ]);
+        }
+        $this->db->transComplete();
     }
 
     /**
@@ -95,8 +141,18 @@ class PackageModel extends BaseModel
      */
     public function getAdminList(array $filters = [], int $perPage = 20): array
     {
-        $this->select('packages.*, schools.name AS school_name')
-             ->join('schools', 'schools.id = packages.school_id', 'left');
+        $this->select(
+            "packages.*, (
+                SELECT GROUP_CONCAT(
+                    CASE WHEN ps.school_id = 0 THEN '全校通用' ELSE sc.name END
+                    ORDER BY ps.school_id SEPARATOR '、'
+                )
+                FROM package_schools ps
+                LEFT JOIN schools sc ON sc.id = ps.school_id
+                WHERE ps.package_id = packages.id
+            ) AS school_name",
+            false
+        );
 
         $search = trim((string) ($filters['search'] ?? ''));
         if ($search !== '') {
@@ -110,9 +166,13 @@ class PackageModel extends BaseModel
 
         $schoolFilter = (string) ($filters['school_id'] ?? '');
         if ($schoolFilter === 'global') {
-            $this->where('packages.school_id', null);
+            $this->where(new \CodeIgniter\Database\RawSql(
+                'EXISTS (SELECT 1 FROM package_schools psg WHERE psg.package_id = packages.id AND psg.school_id = 0)'
+            ));
         } elseif (ctype_digit($schoolFilter)) {
-            $this->where('packages.school_id', (int) $schoolFilter);
+            $this->where(new \CodeIgniter\Database\RawSql(
+                'EXISTS (SELECT 1 FROM package_schools psf WHERE psf.package_id = packages.id AND psf.school_id = ' . (int) $schoolFilter . ')'
+            ));
         }
 
         $status = (string) ($filters['status'] ?? '');
@@ -139,13 +199,29 @@ class PackageModel extends BaseModel
      */
     public function findForAdmin(int $id): ?array
     {
-        $row = $this->select('packages.*, schools.name AS school_name')
-                    ->join('schools', 'schools.id = packages.school_id', 'left')
+        $row = $this->select(
+                        "packages.*, (
+                            SELECT GROUP_CONCAT(
+                                CASE WHEN ps.school_id = 0 THEN '全校通用' ELSE sc.name END
+                                ORDER BY ps.school_id SEPARATOR '、'
+                            )
+                            FROM package_schools ps
+                            LEFT JOIN schools sc ON sc.id = ps.school_id
+                            WHERE ps.package_id = packages.id
+                        ) AS school_name",
+                        false
+                    )
                     ->where('packages.id', $id)
                     ->get()
                     ->getRowArray();
 
-        return $row ?: null;
+        if (!$row) {
+            return null;
+        }
+
+        $row['school_ids'] = $this->getSchoolIds($id);
+
+        return $row;
     }
 
     /**
@@ -433,6 +509,7 @@ class PackageModel extends BaseModel
     public function deletePackage(int $id): bool
     {
         $this->db->table('package_photos')->where('package_id', $id)->delete();
+        $this->db->table('package_schools')->where('package_id', $id)->delete();
         $deleted = (bool) $this->delete($id);
         $this->syncAllPhotoFlags();
 

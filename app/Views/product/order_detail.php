@@ -602,6 +602,15 @@
 						<?php endif; ?>
 					</span>
 				</div>
+                <?php if (!empty($order['contact_phone'])): ?>
+                <div class="info-item">
+                    <span class="label"><?= t('orders.contact_phone', '聯絡電話') ?></span>
+                    <span class="value">
+                        <i class="fas fa-phone"></i>
+                        <?= esc($order['contact_phone']) ?>
+                    </span>
+                </div>
+                <?php endif; ?>
                 <?php if (!empty($order['shipping_option_name']) || !empty($order['ship_address'])): ?>
                 <div class="info-item">
                     <span class="label"><?= t('orders.shipping_method', '郵寄方式') ?></span>

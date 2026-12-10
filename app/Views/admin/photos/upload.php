@@ -407,6 +407,20 @@
             </div>
         </div>
 
+        <!-- 相片分類 -->
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label class="form-label fw-bold">相片分類</label>
+                <select name="upload_photo_type_id" id="uploadPhotoTypeId" class="form-select">
+                    <option value="">-- 未分類 --</option>
+                    <?php foreach (($photo_types ?? []) as $type): ?>
+                    <option value="<?= (int) $type['id'] ?>"><?= esc($type['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <small class="text-muted"><i class="fas fa-info-circle"></i> 套用到這批新上傳的相片；可稍後在編輯頁更改。</small>
+            </div>
+        </div>
+
         <!-- 排序模式 -->
         <div class="mb-3">
             <label class="form-label fw-bold">排序方式</label>
@@ -1037,6 +1051,10 @@ async function startUpload() {
         formData.append('academic_year_id', academicYearId);
         formData.append('sort_mode', sortMode);
         formData.append('duplicate_mode', duplicateMode);
+        const uploadPhotoTypeId = document.getElementById('uploadPhotoTypeId')?.value || '';
+        if (uploadPhotoTypeId) {
+            formData.append('upload_photo_type_id', uploadPhotoTypeId);
+        }
         formData.append('batch_index', batchNum);
         formData.append('batch_total', totalBatches);
         formData.append('global_offset', globalOffset);

@@ -502,6 +502,22 @@
     }
 
     /* ============================================================
+        聯絡電話（所有付款方式通用）
+    ============================================================ */
+    .contact-section {
+        margin-bottom: 18px;
+        padding: 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+    }
+
+    .contact-section .shipping-icon {
+        background: #dbeafe;
+        color: #2563eb;
+    }
+
+    /* ============================================================
         右側 - 付款方式
     ============================================================ */
     .payment-section .payment-info {
@@ -1098,6 +1114,26 @@
                         </div>
                     </div>
                     <?php endif; ?>
+
+                    <!-- 聯絡電話（所有付款方式通用） -->
+                    <div class="contact-section">
+                        <div class="shipping-section-head">
+                            <span class="shipping-icon"><i class="fas fa-phone"></i></span>
+                            <div>
+                                <label for="contactPhone" class="shipping-title">
+                                    <?= t('checkout.contact_phone', '聯絡電話') ?> <span class="required" style="color:#dc2626;">*</span>
+                                </label>
+                                <p class="shipping-hint">
+                                    <?= t('checkout.contact_phone_hint', '請填寫可聯絡到家長／監護人的電話號碼') ?>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="shipping-field">
+                            <input type="tel" name="contact_phone" id="contactPhone" class="shipping-input"
+                                   maxlength="40" required value="<?= esc(old('contact_phone')) ?>"
+                                   placeholder="<?= esc(t('checkout.contact_phone_placeholder', '例如：9123 4567')) ?>">
+                        </div>
+                    </div>
 
                     <!-- 付款方式選項 -->
                     <div class="payment-methods">

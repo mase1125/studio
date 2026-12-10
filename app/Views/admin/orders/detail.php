@@ -134,6 +134,12 @@
             <div class="value">$<?= number_format($order['paid_amount'], 2) ?></div>
         </div>
         <?php endif; ?>
+        <?php if (!empty($order['contact_phone'])): ?>
+        <div class="info-box">
+            <div class="label">聯絡電話</div>
+            <div class="value"><?= esc($order['contact_phone']) ?></div>
+        </div>
+        <?php endif; ?>
         <?php if (!empty($order['shipping_option_name']) || !empty($order['ship_address'])): ?>
         <div class="info-box">
             <div class="label">郵寄方式</div>

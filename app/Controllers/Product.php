@@ -960,6 +960,12 @@ class Product extends BaseController
             return redirect()->back()->with('error', t('msg.pay_closed', '此付款方式未開放，請選擇其他付款方式'));
         }
 
+        // ✅ 聯絡電話：所有付款方式都必須填寫，獨立於郵寄收件電話
+        $contactPhone = trim((string) ($this->request->getPost('contact_phone') ?? ''));
+        if ($contactPhone === '') {
+            return redirect()->back()->with('error', t('msg.contact_phone_required', '請填寫聯絡電話'))->withInput();
+        }
+
         $orderModel = new OrderModel();
         $orderItemModel = new OrderItemModel();
         $photoModel = new PhotoModel();
@@ -1071,6 +1077,7 @@ class Product extends BaseController
             'status' => OrderModel::STATUS_PENDING,
             'total_amount' => $total,
             'payment_method' => $paymentMethod,
+            'contact_phone' => $contactPhone,
             'notes' => '透過網站訂購' . $codeLine
         ];
 

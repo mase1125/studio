@@ -503,6 +503,9 @@
         <a href="<?= base_url('admin/specs') ?>" class="nav-item <?= strpos(current_url(), 'specs') !== false ? 'active' : '' ?>">
             <i class="fas fa-tags"></i> 產品規格
         </a>
+        <a href="<?= base_url('admin/photo-types') ?>" class="nav-item <?= strpos(current_url(), 'photo-types') !== false ? 'active' : '' ?>">
+            <i class="fas fa-layer-group"></i> 相片分類
+        </a>
         <a href="<?= base_url('admin/packages') ?>" class="nav-item <?= strpos(current_url(), 'packages') !== false ? 'active' : '' ?>">
             <i class="fas fa-gift"></i> 套餐管理
         </a>

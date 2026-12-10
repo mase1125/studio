@@ -391,15 +391,27 @@ if (!function_exists('package_classify_lines')) {
      */
     function package_classify_lines(array $lines, array $rules): array
     {
-        $counts     = [];
-        $slotCounts = [];
-        $classified = [];
-        $singles    = [];
+        $counts            = [];
+        $slotCounts        = [];
+        $classified        = [];
+        $singles           = [];
+        $photoUsedAsIncluded = []; // photo_id => true（已佔套餐內含）
+        $photoUsedAsAlbum    = []; // photo_id => true（已佔相冊格）
 
-        $takeCell = static function (int $typeId, int $specId) use ($rules, &$counts, &$slotCounts): ?array {
+        $takeCell = static function (int $typeId, int $specId, int $photoId) use (
+            $rules,
+            &$counts,
+            &$slotCounts,
+            &$photoUsedAsIncluded,
+            &$photoUsedAsAlbum
+        ): ?array {
             foreach ($rules as $rule) {
                 $kind = (string) ($rule['kind'] ?? '');
                 if ($kind === 'included') {
+                    // 同一張相不可同時佔相冊同內含；相冊已用此相則不可再計入內含。
+                    if ($photoId > 0 && !empty($photoUsedAsAlbum[$photoId])) {
+                        continue;
+                    }
                     if ((int) $rule['photo_type_id'] > 0 && (int) $rule['photo_type_id'] !== $typeId) {
                         continue;
                     }
@@ -412,8 +424,11 @@ if (!function_exists('package_classify_lines')) {
                         continue;
                     }
                     $counts[$ruleId] = ($counts[$ruleId] ?? 0) + 1;
+                    if ($photoId > 0) {
+                        $photoUsedAsIncluded[$photoId] = true;
+                    }
 
-                    return ['rule_id' => $ruleId, 'slot_id' => 0];
+                    return ['rule_id' => $ruleId, 'slot_id' => 0, 'kind' => 'included'];
                 }
 
                 if ($kind !== 'album') {
@@ -421,6 +436,10 @@ if (!function_exists('package_classify_lines')) {
                 }
 
                 foreach ($rule['slots'] ?? [] as $slot) {
+                    // 同一張相不可同時佔相冊同內含；內含已用此相則不可再計入相冊。
+                    if ($photoId > 0 && !empty($photoUsedAsIncluded[$photoId])) {
+                        continue;
+                    }
                     if ((int) $slot['photo_type_id'] > 0 && (int) $slot['photo_type_id'] !== $typeId) {
                         continue;
                     }
@@ -433,8 +452,11 @@ if (!function_exists('package_classify_lines')) {
                         continue;
                     }
                     $slotCounts[$slotId] = ($slotCounts[$slotId] ?? 0) + 1;
+                    if ($photoId > 0) {
+                        $photoUsedAsAlbum[$photoId] = true;
+                    }
 
-                    return ['rule_id' => (int) $rule['id'], 'slot_id' => $slotId];
+                    return ['rule_id' => (int) $rule['id'], 'slot_id' => $slotId, 'kind' => 'album'];
                 }
             }
 
@@ -453,7 +475,7 @@ if (!function_exists('package_classify_lines')) {
             $placed  = 0;
 
             while ($qty > 0) {
-                $match = $takeCell($typeId, $specId);
+                $match = $takeCell($typeId, $specId, $photoId);
                 if ($match === null) {
                     break;
                 }
@@ -750,15 +772,33 @@ if (!function_exists('package_spec_quota_statuses')) {
         foreach ($bucketByPackage as $pid => $lines) {
             $rules = package_rules_for_package((int) $pid);
             if ($rules === []) {
-                $ruleState[$pid] = ['rules' => [], 'counts' => [], 'slot_counts' => [], 'line_count' => count($lines)];
+                $ruleState[$pid] = ['rules' => [], 'counts' => [], 'slot_counts' => [], 'line_count' => count($lines), 'photo_used_included' => [], 'photo_used_album' => []];
                 continue;
             }
             $result = package_classify_lines($lines, $rules);
+            $photoUsedIncluded = [];
+            $photoUsedAlbum = [];
+            foreach (($result['lines'] ?? []) as $line) {
+                if (empty($line['is_package'])) {
+                    continue;
+                }
+                $linePhotoId = (int) ($line['photo_id'] ?? 0);
+                if ($linePhotoId <= 0) {
+                    continue;
+                }
+                if ((int) ($line['album_slot_id'] ?? 0) > 0) {
+                    $photoUsedAlbum[$linePhotoId] = true;
+                } elseif ((int) ($line['package_rule_id'] ?? 0) > 0) {
+                    $photoUsedIncluded[$linePhotoId] = true;
+                }
+            }
             $ruleState[$pid] = [
-                'rules'       => $rules,
-                'counts'      => $result['counts'] ?? [],
-                'slot_counts' => $result['slot_counts'] ?? [],
-                'line_count'  => count($lines),
+                'rules'               => $rules,
+                'counts'              => $result['counts'] ?? [],
+                'slot_counts'         => $result['slot_counts'] ?? [],
+                'line_count'          => count($lines),
+                'photo_used_included' => $photoUsedIncluded,
+                'photo_used_album'    => $photoUsedAlbum,
             ];
         }
 
@@ -790,11 +830,17 @@ if (!function_exists('package_spec_quota_statuses')) {
                 continue;
             }
 
-            $state = $ruleState[$packageId] ?? ['rules' => $rules, 'counts' => [], 'slot_counts' => []];
+            $state = $ruleState[$packageId] ?? ['rules' => $rules, 'counts' => [], 'slot_counts' => [], 'photo_used_included' => [], 'photo_used_album' => []];
+            $photoUsedAsIncluded = !empty(($state['photo_used_included'] ?? [])[$photoId]);
+            $photoUsedAsAlbum = !empty(($state['photo_used_album'] ?? [])[$photoId]);
             $matched = null;
             foreach ($rules as $rule) {
                 $kind = (string) ($rule['kind'] ?? '');
                 if ($kind === 'included') {
+                    // 同一張相不可同時佔相冊同內含。
+                    if ($photoUsedAsAlbum) {
+                        continue;
+                    }
                     if ((int) ($rule['photo_type_id'] ?? 0) !== $photoTypeId) {
                         continue;
                     }
@@ -826,6 +872,10 @@ if (!function_exists('package_spec_quota_statuses')) {
                     continue;
                 }
                 foreach ($rule['slots'] ?? [] as $slot) {
+                    // 同一張相不可同時佔相冊同內含。
+                    if ($photoUsedAsIncluded) {
+                        continue;
+                    }
                     if ((int) ($slot['photo_type_id'] ?? 0) !== $photoTypeId) {
                         continue;
                     }

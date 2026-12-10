@@ -337,6 +337,11 @@ class Photos extends BaseController
 		$allSpecs = $specBuilder->orderBy('sort_order', 'ASC')->findAll();
 		$defaultSpecs = array_column($allSpecs, 'id');
 
+		$db = \Config\Database::connect();
+		$photoTypes = $db->tableExists('photo_types')
+			? $db->table('photo_types')->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray()
+			: [];
+
 		$data = [
 			'page_title' => '上傳相片',
 			'schools' => $schools,
@@ -346,7 +351,8 @@ class Photos extends BaseController
 			'all_specs' => $allSpecs,
 			'default_specs' => $defaultSpecs,
 			'academic_years' => $academicYears,
-			'current_year' => $academicYearModel->getCurrent()
+			'current_year' => $academicYearModel->getCurrent(),
+			'photo_types' => $photoTypes
 		];
 
 		return view('admin/photos/upload', $data);
@@ -467,6 +473,16 @@ class Photos extends BaseController
 			$photoModel = new PhotoModel();
 			$db         = \Config\Database::connect();
 
+			// ✅ 上傳時指定的相片分類（可留空）
+			$uploadPhotoTypeId = (int) ($this->request->getPost('upload_photo_type_id') ?? 0);
+			if ($uploadPhotoTypeId > 0) {
+				$validType = $db->tableExists('photo_types')
+					&& $db->table('photo_types')->where('id', $uploadPhotoTypeId)->where('is_active', 1)->countAllResults() > 0;
+				if (!$validType) {
+					$uploadPhotoTypeId = 0;
+				}
+			}
+
 			log_message('debug', "上傳批次 {$batchIndex}/{$batchTotal}: schoolId={$schoolId}, duplicateMode={$duplicateMode}");
 
 			$uploadPath = WRITEPATH . '../public/uploads/photos/';
@@ -579,6 +595,9 @@ class Photos extends BaseController
 							'original_filename' => $originalName,
 							'path'              => $newPath,
 						];
+						if ($uploadPhotoTypeId > 0) {
+							$replaceData['photo_type_id'] = $uploadPhotoTypeId;
+						}
 						$personal = $this->personalFieldsFromFilename($originalName, $studentIndex);
 						if ($personal['matched'] && $personal['found']) {
 							$replaceData = array_merge($replaceData, $personal['fields']);
@@ -658,6 +677,10 @@ class Photos extends BaseController
 						'is_deleted'          => 0,
 						'is_classified'       => 0,
 					];
+
+					if ($uploadPhotoTypeId > 0) {
+						$photoData['photo_type_id'] = $uploadPhotoTypeId;
+					}
 
 					if ($personal['matched'] && $personal['found']) {
 						$photoData = array_merge($photoData, $personal['fields']);
@@ -1063,6 +1086,16 @@ class Photos extends BaseController
         // ============================================================
         // 4. 準備更新資料（先全部重設為 0 / null）
         // ============================================================
+        $photoTypeId = (int) ($this->request->getPost('photo_type_id') ?? 0);
+        if ($photoTypeId > 0) {
+            $typeDb = \Config\Database::connect();
+            $validType = $typeDb->tableExists('photo_types')
+                && $typeDb->table('photo_types')->where('id', $photoTypeId)->countAllResults() > 0;
+            if (!$validType) {
+                $photoTypeId = 0;
+            }
+        }
+
         $data = [
             'school_id'           => $schoolId,
             'academic_year_id'    => $this->request->getPost('academic_year_id'),
@@ -1071,6 +1104,7 @@ class Photos extends BaseController
             'title'               => $this->request->getPost('title'),
             'description'         => $this->request->getPost('description'),
             'sort_order'          => (int)$this->request->getPost('sort_order'),
+            'photo_type_id'       => $photoTypeId > 0 ? $photoTypeId : null,
 
             // ✅ 權限相關全部重設
             'is_public'           => 0,

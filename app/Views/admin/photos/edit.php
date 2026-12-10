@@ -776,6 +776,19 @@ if (!empty($photo['personal_student_id'])) {
                             快速設定主班別；如需多班別，請在下方「班級相片」欄位輸入
                         </span>
                     </div>
+
+                    <div class="form-group">
+                        <label>相片分類</label>
+                        <select name="photo_type_id">
+                            <option value="">-- 未分類 --</option>
+                            <?php foreach (($photo_types ?? []) as $type): ?>
+                            <option value="<?= (int) $type['id'] ?>" <?= (int) ($photo['photo_type_id'] ?? 0) === (int) $type['id'] ? 'selected' : '' ?>>
+                                <?= esc($type['name']) ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <span class="help-text">用於套餐名額、相片篩選及批次分類</span>
+                    </div>
                 </div>
             </div>
 

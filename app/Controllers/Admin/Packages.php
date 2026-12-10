@@ -125,7 +125,31 @@ class Packages extends BaseController
             return redirect()->back()->with('error', '請填寫套餐名稱')->withInput();
         }
 
-        $schoolId = trim((string) ($this->request->getPost('school_id') ?? ''));
+        $schoolInput = $this->request->getPost('school_ids');
+        if (!is_array($schoolInput)) {
+            $singleSchool = $this->request->getPost('school_id');
+            $schoolInput = ($singleSchool === null) ? [] : [$singleSchool];
+        }
+        $schoolIds = [];
+        $globalAll = false;
+        foreach ($schoolInput as $sid) {
+            $sid = trim((string) $sid);
+            if ($sid === 'global' || $sid === '0') {
+                $globalAll = true;
+                continue;
+            }
+            if (ctype_digit($sid) && (int) $sid > 0) {
+                $schoolIds[(int) $sid] = (int) $sid;
+            }
+        }
+        if ($globalAll || $schoolIds === []) {
+            $schoolIds = [0];
+            $primarySchoolId = null;
+        } else {
+            $schoolIds = array_values($schoolIds);
+            $primarySchoolId = (int) $schoolIds[0];
+        }
+
         $includedLimit = 1;
         if ($this->request->getPost('items_present') !== null) {
             $includedLimit = 0;
@@ -141,7 +165,7 @@ class Packages extends BaseController
             $includedLimit = max(1, $includedLimit);
         }
         $data = [
-            'school_id'      => ($schoolId === '' || $schoolId === 'global') ? null : (int) $schoolId,
+            'school_id'      => $primarySchoolId,
             'name'           => $name,
             'name_en'        => trim((string) ($this->request->getPost('name_en') ?? '')),
             'description'    => mb_substr(trim((string) ($this->request->getPost('description') ?? '')), 0, 255),
@@ -182,6 +206,9 @@ class Packages extends BaseController
         if ($itemsPosted) {
             $this->replacePackageItems($id, $postedItems);
         }
+
+        // 適用學校（package_schools）：0 = 全校通用
+        $model->syncSchools((int) $id, $schoolIds);
 
         return redirect()->to('/admin/packages')->with('success', $isNew ? '套餐已新增' : '套餐已更新');
     }
@@ -229,7 +256,9 @@ class Packages extends BaseController
             }
             $typeId = (int) ($row['photo_type_id'] ?? 0);
             $limit = max(1, (int) ($row['limit_count'] ?? 1));
-            if ($name === '' || $typeId <= 0) {
+            // 相冊項目本身可以沒有相片分類（0），分類由 slot 決定；
+            // 其他種類仍必須指定相片分類。
+            if ($name === '' || ($kind !== 'album' && $typeId <= 0)) {
                 continue;
             }
             if ($kind === 'included') {
@@ -314,10 +343,14 @@ class Packages extends BaseController
             if (!is_array($row)) {
                 continue;
             }
-            if (trim((string) ($row['name'] ?? '')) === '' || (int) ($row['photo_type_id'] ?? 0) <= 0) {
+            if (trim((string) ($row['name'] ?? '')) === '') {
                 continue;
             }
-            if ((string) ($row['kind'] ?? 'included') === 'album') {
+            $kind = (string) ($row['kind'] ?? 'included');
+            if ($kind !== 'album' && (int) ($row['photo_type_id'] ?? 0) <= 0) {
+                continue;
+            }
+            if ($kind === 'album') {
                 foreach ((array) ($row['slots'] ?? []) as $slot) {
                     if (!is_array($slot)) {
                         continue;

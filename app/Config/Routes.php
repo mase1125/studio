@@ -134,6 +134,12 @@ $routes->group('admin', ['filter' => 'admin', 'namespace' => 'App\Controllers\Ad
 	$routes->post('photos/bulk-update-type', 'Photos::bulkUpdateType');
 	$routes->post('photos/bulk-update-photo-type', 'Photos::bulkUpdatePhotoType');
 	$routes->get('photos/get-filtered-ids', 'Photos::getFilteredIds');
+
+    // 相片分類管理
+    $routes->get('photo-types', 'PhotoTypes::index');
+    $routes->post('photo-types/save', 'PhotoTypes::save');
+    $routes->post('photo-types/toggle/(:num)', 'PhotoTypes::toggle/$1');
+    $routes->post('photo-types/delete/(:num)', 'PhotoTypes::delete/$1');
 	
     $routes->post('photos/regenerate-thumbnail/(:num)', 'Photos::regenerateThumbnail/$1');
     $routes->post('photos/toggle-package/(:num)', 'Photos::togglePackage/$1');
@@ -185,6 +191,7 @@ $routes->group('admin', ['filter' => 'admin', 'namespace' => 'App\Controllers\Ad
 	$routes->post('specs/bulk-delete', 'Specs::bulkDelete');
 	
     // 套餐管理（管理員可新增多個套餐、設定張數與價格）
+
     $routes->get('packages', 'Packages::index');
     $routes->get('packages/get/(:num)', 'Packages::get/$1');
     $routes->post('packages/save', 'Packages::save');
