@@ -430,7 +430,6 @@
                             <tr>
                                 <th>學校</th>
                                 <th>相片編號</th>
-                                <th>班別</th>
                                 <th>尺寸</th>
                                 <th>類型</th>
                                 <th class="num">單價</th>
@@ -444,7 +443,6 @@
                             <tr class="<?= !empty($row['group_shade']) ? 'group-shade' : '' ?><?= !empty($row['is_package_fee']) ? ' package-fee-row' : '' ?>">
                                 <td><?= esc($row['school_name'] ?? '-') ?></td>
                                 <td><strong><?= esc($row['photo_no'] ?? '-') ?></strong><?php if (!empty($row['is_package_fee'])): ?> <span class="fee-badge">套餐費用</span><?php endif; ?></td>
-                                <td><?= esc($row['class_name'] ?? '-') ?></td>
                                 <td><?= esc($row['size_label'] ?? '-') ?></td>
                                 <td><?= esc($row['type_label'] ?? '-') ?></td>
                                 <td class="num"><?= number_format($row['unit_price'] ?? 0, 2) ?></td>
@@ -456,7 +454,7 @@
                         </tbody>
                         <tfoot>
                             <tr>
-                                <td colspan="6" style="text-align:right;">總計</td>
+                                <td colspan="5" style="text-align:right;">總計</td>
                                 <td class="num qty"><?= number_format($total_items ?? 0, 2) ?></td>
                                 <td class="num amount"><?= number_format($total_amount ?? 0, 2) ?></td>
                                 <td class="num"><?= number_format($total_items ?? 0, 2) ?></td>

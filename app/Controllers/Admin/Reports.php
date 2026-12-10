@@ -514,6 +514,8 @@ class Reports extends BaseController
         $displayRows = array_values(array_filter($detailRows, static function ($row) {
             return !empty($row['is_group_photo']);
         }));
+    } elseif ($viewBy === 'school' || $viewBy === '') {
+        $displayRows = $this->collapseGradePhotosForSchool($detailRows);
     }
 
     // ============================================================
@@ -1400,11 +1402,12 @@ class Reports extends BaseController
 
 			if (!isset($detailRows[$key])) {
 				$detailRows[$key] = [
-					'school_id'      => $item['school_id'] ?? 0,
-					'school_name'    => $item['school_name'] ?? '-',
-					'photo_no'       => $photoLabel,
-					'class_name'     => $className,
-					'spec_id'        => $item['spec_id'] ?? 0,
+					'school_id'        => $item['school_id'] ?? 0,
+					'school_name'      => $item['school_name'] ?? '-',
+					'photo_no'         => $photoLabel,
+					'class_name'       => $className,
+					'photo_class_name' => $isFee ? '' : trim((string) ($item['photo_class_name'] ?? '')),
+					'spec_id'          => $item['spec_id'] ?? 0,
 					'spec_name'      => $item['spec_name'] ?? '-',
 					'spec_size'      => $isFee ? '套餐' : $this->normalizePhotoSummarySize((string) ($item['spec_size'] ?? '')),
 					'spec_type'      => $isFee ? '套餐費用' : ($item['spec_type'] ?? '-'),
@@ -1424,6 +1427,29 @@ class Reports extends BaseController
 		}
 
 		return $this->arrangePhotoSummaryRows(array_values($detailRows));
+	}
+
+	/**
+	 * 按學校不分班。同一張相片、同一規格合併。
+	 * TOTAL 按相片編號加尺寸計，基本、裱卡、過膠加在一起。
+	 */
+	protected function collapseGradePhotosForSchool(array $rows): array
+	{
+		$merged = [];
+		foreach ($rows as $row) {
+			$key = ($row['school_id'] ?? 0) . '|' . ($row['photo_no'] ?? '') . '|'
+				. (string) ($row['unit_price'] ?? 0) . '|'
+				. ($row['spec_size'] ?? '') . '|' . ($row['spec_type'] ?? '') . '|'
+				. (!empty($row['is_package_fee']) ? 'fee' : 'photo');
+			if (!isset($merged[$key])) {
+				$merged[$key] = $row;
+				continue;
+			}
+			$merged[$key]['total_quantity'] += (int) ($row['total_quantity'] ?? 0);
+			$merged[$key]['total_amount'] += (float) ($row['total_amount'] ?? 0);
+		}
+
+		return $this->arrangePhotoSummaryRows(array_values($merged), true);
 	}
 
 	/**
@@ -1556,12 +1582,13 @@ class Reports extends BaseController
 	}
 
 	/**
-	 * 按學校、相片編號、班別、尺寸、類型排序。
-	 * 每個尺寸組最後一行的 TOTAL 是該組數量合計。
+	 * 按學校、相片編號、尺寸、類型排序。
+	 * 按學校的 TOTAL 分組是相片編號 + 尺寸，不含班別，也不按類型拆開。
+	 * 該尺寸最後一行顯示基本、裱卡、過膠的數量合計。
 	 */
-	protected function arrangePhotoSummaryRows(array $rows): array
+	protected function arrangePhotoSummaryRows(array $rows, bool $ignoreClass = false): array
 	{
-		usort($rows, function ($a, $b) {
+		usort($rows, function ($a, $b) use ($ignoreClass) {
 			$cmp = strcmp((string) ($a['school_name'] ?? ''), (string) ($b['school_name'] ?? ''));
 			if ($cmp !== 0) {
 				return $cmp;
@@ -1575,9 +1602,11 @@ class Reports extends BaseController
 			if ($cmp !== 0) {
 				return $cmp;
 			}
-			$cmp = strnatcasecmp((string) ($a['class_name'] ?? ''), (string) ($b['class_name'] ?? ''));
-			if ($cmp !== 0) {
-				return $cmp;
+			if (!$ignoreClass) {
+				$cmp = strnatcasecmp((string) ($a['class_name'] ?? ''), (string) ($b['class_name'] ?? ''));
+				if ($cmp !== 0) {
+					return $cmp;
+				}
 			}
 			$cmp = strnatcasecmp($this->photoSummarySizeLabel($a), $this->photoSummarySizeLabel($b));
 			if ($cmp !== 0) {
@@ -1593,14 +1622,16 @@ class Reports extends BaseController
 		$i = 0;
 		while ($i < $count) {
 			$size = $this->photoSummarySizeLabel($rows[$i]);
+			$type = $ignoreClass ? '' : $this->photoSummaryTypeLabel($rows[$i]);
 			$key = ($rows[$i]['school_name'] ?? '') . '|' . ($rows[$i]['photo_no'] ?? '') . '|'
-				. ($rows[$i]['class_name'] ?? '') . '|' . $size;
+				. ($ignoreClass ? '' : ($rows[$i]['class_name'] ?? '')) . '|' . $size . '|' . $type;
 			$qty = 0;
 			$j = $i;
 			while ($j < $count) {
 				$sizeJ = $this->photoSummarySizeLabel($rows[$j]);
+				$typeJ = $ignoreClass ? '' : $this->photoSummaryTypeLabel($rows[$j]);
 				$keyJ = ($rows[$j]['school_name'] ?? '') . '|' . ($rows[$j]['photo_no'] ?? '') . '|'
-					. ($rows[$j]['class_name'] ?? '') . '|' . $sizeJ;
+					. ($ignoreClass ? '' : ($rows[$j]['class_name'] ?? '')) . '|' . $sizeJ . '|' . $typeJ;
 				if ($keyJ !== $key) {
 					break;
 				}
@@ -1778,6 +1809,7 @@ class Reports extends BaseController
 		// 1. 明細（按學校+相片+班別+規格+單價）
 		// ============================================================
 		$detailRows = $this->buildPhotoSummaryDetailRows($items);
+		$schoolRows = $this->collapseGradePhotosForSchool($detailRows);
 		$byGrade = $this->buildGradePhotoGroups($detailRows);
 		if ($viewBy === 'grade' && $byGrade === []) {
 			return redirect()->back()->with('error', '沒有級相數據可匯出');
@@ -1884,12 +1916,11 @@ class Reports extends BaseController
 			$output = fopen('php://output', 'w');
 
 			if ($viewBy === 'school') {
-				fputcsv($output, ['學校', '相片編號', '班別', '尺寸', '類型', '單價', '數量', '金額', 'TOTAL']);
-				foreach ($detailRows as $row) {
+				fputcsv($output, ['學校', '相片編號', '尺寸', '類型', '單價', '數量', '金額', 'TOTAL']);
+				foreach ($schoolRows as $row) {
 					fputcsv($output, [
 						$row['school_name'],
 						$row['photo_no'],
-						$row['class_name'],
 						$row['size_label'] ?? '',
 						$row['type_label'] ?? '',
 						number_format($row['unit_price'], 2, '.', ''),
@@ -1898,7 +1929,7 @@ class Reports extends BaseController
 						$row['group_total'] === null ? '' : number_format($row['group_total'], 2, '.', ''),
 					]);
 				}
-				fputcsv($output, ['', '', '', '', '', '總計', number_format($totalQty, 2, '.', ''), number_format($totalAmount, 2, '.', ''), number_format($totalQty, 2, '.', '')]);
+				fputcsv($output, ['', '', '', '', '總計', number_format($totalQty, 2, '.', ''), number_format($totalAmount, 2, '.', ''), number_format($totalQty, 2, '.', '')]);
 
 			} elseif ($viewBy === 'spec') {
 				// 按規格彙總
@@ -1976,7 +2007,7 @@ class Reports extends BaseController
 			'grade'  => '按級相（分班）',
 		][$viewBy] ?? '按學校';
 
-		$titleSpan = $viewBy === 'school' ? 'I' : ($viewBy === 'grade' ? 'D' : 'H');
+		$titleSpan = $viewBy === 'grade' ? 'D' : 'H';
 
 		// ---- 標題 ----
 		$sheet->setCellValue('A1', '相片數量整合表 — ' . $viewLabel);
@@ -2001,8 +2032,8 @@ class Reports extends BaseController
 			// ============================================================
 			// 按學校明細
 			// ============================================================
-			$headers = ['學校', '相片編號', '班別', '尺寸', '類型', '單價', '數量', '金額', 'TOTAL'];
-			$cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+			$headers = ['學校', '相片編號', '尺寸', '類型', '單價', '數量', '金額', 'TOTAL'];
+			$cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 			$headerRow = $row;
 			foreach ($headers as $i => $h) {
 				$col = $cols[$i];
@@ -2016,46 +2047,45 @@ class Reports extends BaseController
 			}
 			$row++;
 
-			foreach ($detailRows as $r) {
+			foreach ($schoolRows as $r) {
 				$sheet->setCellValue('A' . $row, $r['school_name']);
 				$sheet->setCellValue('B' . $row, $r['photo_no']);
-				$sheet->setCellValue('C' . $row, $r['class_name']);
-				$sheet->setCellValue('D' . $row, $r['size_label'] ?? '');
-				$sheet->setCellValue('E' . $row, $r['type_label'] ?? '');
-				$sheet->setCellValue('F' . $row, $r['unit_price']);
-				$sheet->setCellValue('G' . $row, $r['total_quantity']);
-				$sheet->setCellValue('H' . $row, $r['total_amount']);
+				$sheet->setCellValue('C' . $row, $r['size_label'] ?? '');
+				$sheet->setCellValue('D' . $row, $r['type_label'] ?? '');
+				$sheet->setCellValue('E' . $row, $r['unit_price']);
+				$sheet->setCellValue('F' . $row, $r['total_quantity']);
+				$sheet->setCellValue('G' . $row, $r['total_amount']);
 				if ($r['group_total'] !== null) {
-					$sheet->setCellValue('I' . $row, $r['group_total']);
+					$sheet->setCellValue('H' . $row, $r['group_total']);
 				}
-				$sheet->getStyle('B' . $row . ':E' . $row)
+				$sheet->getStyle('B' . $row . ':D' . $row)
 					  ->getAlignment()
 					  ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-				$sheet->getStyle('F' . $row . ':I' . $row)
+				$sheet->getStyle('E' . $row . ':H' . $row)
 					  ->getAlignment()
 					  ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
-				$sheet->getStyle('F' . $row . ':I' . $row)
+				$sheet->getStyle('E' . $row . ':H' . $row)
 					  ->getNumberFormat()->setFormatCode('#,##0.00');
 				if (!empty($r['group_shade'])) {
-					$sheet->getStyle('A' . $row . ':I' . $row)->getFill()
+					$sheet->getStyle('A' . $row . ':H' . $row)->getFill()
 						  ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
 						  ->getStartColor()->setARGB('FFD9D9D9');
 				}
 				$row++;
 			}
 
-			$sheet->setCellValue('F' . $row, '總計');
-			$sheet->setCellValue('G' . $row, $totalQty);
-			$sheet->setCellValue('H' . $row, $totalAmount);
-			$sheet->setCellValue('I' . $row, $totalQty);
-			$sheet->getStyle('F' . $row . ':I' . $row)
+			$sheet->setCellValue('E' . $row, '總計');
+			$sheet->setCellValue('F' . $row, $totalQty);
+			$sheet->setCellValue('G' . $row, $totalAmount);
+			$sheet->setCellValue('H' . $row, $totalQty);
+			$sheet->getStyle('E' . $row . ':H' . $row)
 				  ->getNumberFormat()->setFormatCode('#,##0.00');
-			$sheet->getStyle('A' . $row . ':I' . $row)->getFont()->setBold(true);
-			$sheet->getStyle('A' . $row . ':I' . $row)->getFill()
+			$sheet->getStyle('A' . $row . ':H' . $row)->getFont()->setBold(true);
+			$sheet->getStyle('A' . $row . ':H' . $row)->getFill()
 				  ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
 				  ->getStartColor()->setARGB('FFE8D8');
 
-			$sheet->getStyle('A' . $headerRow . ':I' . $row)->getBorders()->getAllBorders()
+			$sheet->getStyle('A' . $headerRow . ':H' . $row)->getBorders()->getAllBorders()
 				  ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)
 				  ->getColor()->setARGB('FFB0B0B0');
 
@@ -2208,7 +2238,7 @@ class Reports extends BaseController
 				  ->getStartColor()->setARGB('FFE8D8');
 		}
 
-		foreach (range('A', $viewBy === 'school' ? 'I' : ($viewBy === 'grade' ? 'D' : 'H')) as $col) {
+		foreach (range('A', $viewBy === 'grade' ? 'D' : 'H') as $col) {
 			$sheet->getColumnDimension($col)->setAutoSize(true);
 		}
 
